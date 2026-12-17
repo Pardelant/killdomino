@@ -75,16 +75,30 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 - Con Node: `npm test`.
 - Sin Node: sirve el repo con un servidor estático y abre `game/test/index.html`.
 
-**Pendiente para la Fase 3:** el 2D viejo **todavía no usa** el modelo. Las decisiones D1-D24 (salvo D8) solo se notarán en el juego cuando la vista lea de `game/`.
+**Hecho en la Fase 3:** el juego ya usa el modelo, así que las decisiones D1-D24 se notan jugando.
 
 ---
 
 ## Fase 3: Conectar el 2D actual al modelo
 **Objetivo:** el juego **se ve igual que antes**, pero por dentro lee del modelo. Es la red de seguridad antes del 3D.
 
-- [ ] Crear `view/dom/`: una vista que solo dibuja el estado y reproduce los eventos.
-- [ ] Sustituir las ~156 esperas `await esperar(ms)` que hay entre la lógica por una **cola de animaciones** que recorre los eventos.
-- [ ] Dejar de leer `className` para saber qué ficha es; usar ids del modelo.
+- [x] Crear `view/dom/`: una vista que solo dibuja el estado y reproduce los eventos.
+- [x] Sustituir las ~156 esperas `await esperar(ms)` que hay entre la lógica por una **cola de animaciones** que recorre los eventos.
+- [x] Dejar de leer `className` para saber qué ficha es; usar ids del modelo.
+
+**Resultado:**
+- `scenes/game.html` carga un solo módulo, `view/dom/main.js`. Se han borrado los scripts viejos (`mechanics/`, `screen_resolution.js`, `data/global_variables.js`, etc.).
+- Lo que hacían a nivel visual está en `docs/presentacion-2d.md`.
+- La vista usa el mismo HTML, CSS, sprites y sonidos, sobre un escenario fijo de 1920x1080 que se escala a la ventana.
+- **Mejoras deliberadas:**
+  - la pausa detiene de verdad la cola y la entrada;
+  - NEXT controla el paso a la caja y a la mano siguiente;
+  - la ficha blanca se puede usar una vez por mano;
+  - Escape ya no es un atajo global del sistema.
+- **Comprobado:**
+  - partidas automáticas completas (victoria y derrota, todos los objetos) en el navegador y en Electron con `file://`, solo con clics en el DOM, comprobando en cada turno que la mano, el contador, CASH y BET coinciden con el modelo;
+  - revisión adversarial con 8 defectos confirmados y arreglados;
+  - 273 tests del modelo en verde.
 
 **Modelo:** Opus, `high`, en 2 sesiones (fichas y mesa, luego cajas e interfaz) · **Tokens:** ~400–800k
 **Listo cuando:** se juega igual que en la Fase 1 y ningún archivo de `game/` toca `document`.
