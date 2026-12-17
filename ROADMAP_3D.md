@@ -1,0 +1,178 @@
+# Roadmap: KILLDOMINO a 3D, poco a poco
+
+Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibujan en 3D con Three.js y la interfaz actual sigue en DOM por encima. Hay que hacerlo **sin romper el juego en ningún momento** y repartiendo el gasto de tokens en sesiones pequeñas.
+
+> Las cifras de tokens son **estimaciones orientativas** (entrada + salida). Anthropic no publica cuántos tokens caben en cada ventana de 5 horas. Después de la Fase 1, mira tu consumo real en **Settings → Usage** y ajusta el ritmo.
+
+---
+
+## Reglas para no quemar tokens
+
+1. **Una fase, o subfase, por conversación.** Al terminarla, haz commit y abre una conversación nueva (o `/clear`). Una conversación larga relee todo el historial en cada mensaje.
+2. **Crea `CLAUDE.md` en la Fase 0.** Así cada sesión nueva entiende el proyecto sin tener que releer los 4.000 líneas.
+3. **Di siempre qué archivos tocar.** "Arregla `mechanics/turn.js:150`" sale mucho más barato que "arregla el juego".
+4. **Elige modelo y esfuerzo según la tarea** (`/model` y `/effort`):
+   - Tareas mecánicas (mover código, CSS, renombrar): **Sonnet, `medium`**.
+   - Trabajo normal: **Opus, `high`**.
+   - Solo diseño difícil (modelo de estado, arquitectura): **Opus, `xhigh`**, y mejor en modo plan.
+   - `max` y los flujos de muchos agentes (ultracode), casi nunca.
+5. **Prueba tú el juego** (`npm run start`) al final de cada fase. Probar es gratis; que Claude adivine qué falla, no.
+6. **Decide tú lo visual antes de pedirlo.** Estilo, cámara y colores. Cada "muévelo un poco más" es un mensaje con todo el contexto.
+7. **Trabaja en una rama** (`3d`). Si una fase sale mal, vuelves atrás sin coste.
+
+---
+
+## Fase 0: Preparación
+**Objetivo:** dejar el terreno listo para que las sesiones siguientes salgan baratas.
+
+- [x] Crear la rama `3d`.
+- [x] Generar `CLAUDE.md` con `/init` y revisarlo. Debe recoger: tecnología, estructura de carpetas, que el estado vive en el DOM, los bugs conocidos y que hay que hablar en español.
+- [x] Añadir este roadmap al `CLAUDE.md` como referencia.
+
+**Modelo:** Sonnet, `medium` · **Tokens:** ~100–200k
+**Prompt:** `Ejecuta /init y redacta un CLAUDE.md breve para este proyecto. Menciona ROADMAP_3D.md y que el estado del juego vive hoy en el DOM.`
+**Listo cuando:** `CLAUDE.md` está commiteado en la rama `3d`.
+
+---
+
+## Fase 1: Arreglar bugs conocidos (todavía en 2D)
+**Objetivo:** no portar errores al 3D. Además, esta fase sirve para **medir tu consumo real**.
+
+- [ ] Todas las fichas normales reciben la clase `x2` (`scene_scripts/game_root_loader.js:74`), y eso dispara la puntuación (`mechanics/combo_logic.js:25-37`).
+- [ ] La pantalla de victoria nunca aparece: nadie hace `ipcRenderer.send('win')`. Hay que decidir la condición de victoria.
+- [ ] El listener de `nextStage` se acumula en cada ronda (`mechanics/roundGains.js:100`). Usar `{ once: true }`.
+- [ ] La derrota solo se comprueba al final del turno de la IA (`mechanics/ia.js:707`).
+- [ ] El espejo no hace nada (el filtro de `game_root_loader.js:43-49` está comentado) y tedTalk tampoco tiene efecto (`mechanics/hand_UI.js`).
+- [ ] El demonio cambia la ficha sin actualizar `dadosVisibles` (`mechanics/box_logic.js:11-25`).
+- [ ] `damageCombo` está declarada dos veces (`data/global_variables.js:84` y `mechanics/ia.js:27`).
+- [ ] El HTML muestra "BET 200$" pero `maxBet` empieza en 100.
+
+**Modelo:** Opus, `high` (un bug por mensaje) · **Tokens:** ~200–400k
+**Prompt:** `Lee ROADMAP_3D.md, Fase 1. Arregla solo el primer bug de la lista, explícame el cambio y espera a que lo pruebe.`
+**Listo cuando:** se puede ganar y perder una partida completa y la puntuación es razonable.
+
+---
+
+## Fase 2: Modelo de estado puro (la fase clave)
+**Objetivo:** que las reglas funcionen **sin DOM**. Esta fase es el 70 % del valor del proyecto.
+
+Hazla en **4 sesiones separadas**:
+
+### 2a. Diseño (modo plan)
+- [ ] Diseñar `game/state.js`: `hand[]`, `board[]`, `openEnd`, `bag[]`, `turn`, `combo`, `hp`, `bet`, `items[]`, `flags`.
+- [ ] Diseñar las acciones puras: `playPiece()`, `drawPiece()`, `pass()`, `endRound()`, `applyItem()`. Cada una devuelve el nuevo estado más una **lista de eventos** (`{type:'piecePlayed', ...}`) que luego se animan.
+- [ ] Preparar pruebas con `node --test`, sin dependencias.
+
+**Modelo:** Opus, `xhigh`, modo plan · **Tokens:** ~200–300k
+
+### 2b. Fichas y combos
+- [ ] Pasar las reglas de `mechanics/pieces_logic.js` y `mechanics/combo_logic.js` al modelo. El `switch` duplicado 8 veces debe quedar en **una sola** función por tipo de ficha.
+
+**Modelo:** Opus, `high` · **Tokens:** ~300–400k
+
+### 2c. IA de la rata
+- [ ] Pasar `mechanics/ia.js` (una función de 700 líneas) al modelo.
+- [ ] Opcional: darle a la rata una **mano real** en vez de inventarse fichas.
+
+**Modelo:** Opus, `high` · **Tokens:** ~200–400k
+
+### 2d. Rondas, cajas y objetos
+- [ ] Pasar `mechanics/roundGains.js`, `mechanics/turn.js` y `mechanics/box_logic.js` al modelo.
+
+**Modelo:** Opus, `high` · **Tokens:** ~200–400k
+
+**Listo cuando:** `node --test` simula una partida entera por consola, sin abrir la ventana.
+
+---
+
+## Fase 3: Conectar el 2D actual al modelo
+**Objetivo:** el juego **se ve igual que antes**, pero por dentro lee del modelo. Es la red de seguridad antes del 3D.
+
+- [ ] Crear `view/dom/`: una vista que solo dibuja el estado y reproduce los eventos.
+- [ ] Sustituir las ~156 esperas `await esperar(ms)` que hay entre la lógica por una **cola de animaciones** que recorre los eventos.
+- [ ] Dejar de leer `className` para saber qué ficha es; usar ids del modelo.
+
+**Modelo:** Opus, `high`, en 2 sesiones (fichas y mesa, luego cajas e interfaz) · **Tokens:** ~400–800k
+**Listo cuando:** se juega igual que en la Fase 1 y ningún archivo de `game/` toca `document`.
+
+---
+
+## Fase 4: Infraestructura moderna
+**Objetivo:** preparar el proyecto para Three.js.
+
+- [ ] Pasar Electron Forge a su **plantilla con Vite** y convertir los 17 `<script>` globales en módulos ES (`import`/`export`).
+- [ ] Actualizar `three` y empezar a usarlo de verdad.
+- [ ] Opcional: `contextIsolation: true` con un preload para el IPC.
+- [ ] Comprobar que `npm run make` sigue generando el instalador.
+
+**Modelo:** Sonnet, `high` · **Tokens:** ~200–400k
+**Listo cuando:** el juego 2D arranca con Vite y el empaquetado funciona.
+
+---
+
+## Fase 5: Prototipo 3D mínimo
+**Antes de la sesión, sin gastar tokens:** decide el estilo. Busca 3 o 4 imágenes de referencia y elige la cámara: fija, inclinada, "sentado a la mesa".
+
+- [ ] Crear `view/three/`: un `<canvas>` debajo de la interfaz DOM.
+- [ ] Mesa: un plano con la textura `sprites/UI/backgrounds/tapete.png`.
+- [ ] Fichas **generadas por código**: una caja con bordes redondeados y las caras texturizadas con los sprites actuales. Usar `NearestFilter` para no perder el pixel-art.
+- [ ] Clic sobre fichas mediante **raycasting**.
+- [ ] Ajustar el aspect de la cámara al redimensionar la ventana. Esto sustituye `screen_resolution.js`.
+- [ ] Un interruptor para cambiar entre vista 2D y 3D mientras dure el desarrollo.
+
+**Modelo:** Opus, `high` · **Tokens:** ~500k–1M
+**Listo cuando:** se juega una partida entera en 3D, aunque sea sin animaciones.
+
+---
+
+## Fase 6: Animaciones y efectos 3D
+Hazla en sesiones cortas, **una por bloque**:
+
+- [ ] Jugar y robar ficha con tweens (GSAP o `@tweenjs/tween.js`) enganchados a la cola de eventos.
+- [ ] Combos: sacudida de cámara y textos flotantes, que pueden seguir en DOM.
+- [ ] Fichas especiales: partículas para la TNT y el fuego, brillo para la botella, etc.
+- [ ] Cajas y objetos: aparición y apertura.
+
+**Modelo:** Opus, `high`; Sonnet para ajustes · **Tokens:** ~500k–1M
+
+---
+
+## Fase 7: La rata y el ambiente
+- [ ] Rata: empezar con un **sprite plano** (billboard) que use `sprites/rat/`. Pasar a un modelo animado solo si consigues el asset hecho en Blender o comprado; Claude no puede modelarlo.
+- [ ] Luz cálida de bar y viñeta.
+- [ ] Opcional: post-procesado pixelado con `RenderPixelatedPass` de los ejemplos de three.
+- [ ] Opcional: `PositionalAudio` para el ambiente del bar.
+
+**Modelo:** Opus, `high` · **Tokens:** ~300–600k
+
+---
+
+## Fase 8: Pulido y entrega
+- [ ] Rendimiento: `dispose()` de geometrías y texturas, menos luces y sombras, reutilizar materiales.
+- [ ] Borrar `screen_resolution.js`, el CSS que ya no se use y el interruptor 2D/3D.
+- [ ] Probar el empaquetado en Windows con `npm run make`.
+- [ ] Opcional: una revisión final con `/code-review`.
+
+**Modelo:** Sonnet, `medium`; Opus para bugs raros · **Tokens:** ~200–500k
+
+---
+
+## Resumen
+
+| Fase | Qué | Sesiones | Tokens aprox. |
+|---|---|---|---|
+| 0 | Preparación + `CLAUDE.md` | 1 | 0,1–0,2 M |
+| 1 | Bugs en 2D | 1–2 | 0,2–0,4 M |
+| 2 | Modelo de estado puro | 4 | 0,9–1,5 M |
+| 3 | El 2D sobre el modelo | 2 | 0,4–0,8 M |
+| 4 | Vite + módulos | 1 | 0,2–0,4 M |
+| 5 | Prototipo 3D | 1–2 | 0,5–1 M |
+| 6 | Animaciones 3D | 3–4 | 0,5–1 M |
+| 7 | Rata y ambiente | 1–2 | 0,3–0,6 M |
+| 8 | Pulido | 1 | 0,2–0,5 M |
+| **Total** | | **~15–20** | **≈ 3,3–6,4 M** |
+
+**Puntos donde puedes parar y aun así tener algo útil:**
+- Tras la **Fase 1**: un juego 2D sin bugs.
+- Tras la **Fase 3**: un juego 2D con código limpio y testeado.
+- Tras la **Fase 5**: una demo 3D jugable.
