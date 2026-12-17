@@ -36,8 +36,12 @@ export function slide({ sound = true } = {}) {
 }
 
 // Añade una ficha al final de la cadena (sin deslizar todavía).
-export function add({ id, flipped = false, x2 = false }) {
+// `origin` (player, rat, start, blank, bottle) y `uid` no cambian nada en el DOM: le dicen
+// a la vista 3D de dónde viene la ficha para animar su llegada.
+export function add({ id, flipped = false, x2 = false, uid = null, origin = 'player' }) {
   const img = document.createElement('img');
+  img.dataset.origin = origin;
+  if (uid !== null) img.dataset.uid = String(uid);
   img.src = boardSprite(id);
   img.className = 'dadoJugado';
   if (flipped) img.classList.add('flipped');
@@ -61,7 +65,7 @@ export async function place(piece) {
 
 // Ficha inicial: se coloca y se desliza al momento, sin sonido de arrastre.
 export function placeStart(id) {
-  add({ id });
+  add({ id, origin: 'start' });
   slide({ sound: false });
 }
 

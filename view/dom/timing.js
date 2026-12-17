@@ -6,6 +6,9 @@
 // `?speed=N` en la URL acelera las esperas (solo para probar; las animaciones CSS no cambian).
 const speed = Math.max(1, Number(new URLSearchParams(window.location.search).get('speed')) || 1);
 
+// Factor de velocidad (las animaciones 3D también lo usan para no quedarse atrás).
+export const timeScale = () => speed;
+
 let paused = false;
 let resumeWaiters = [];
 

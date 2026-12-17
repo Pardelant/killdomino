@@ -23,6 +23,11 @@ const navigation = {
 
 function setupInput() {
   hand.setPieceClickHandler((uid) => controller.act({ type: 'playPiece', uid }));
+  // Para la vista 3D al arrastrar una ficha: ¿encajaría? (lo responde el modelo).
+  hand.setPlayableCheck((uid) => {
+    const state = controller.debugState();
+    return Boolean(state) && legalPlays(state).some((play) => play.uid === uid);
+  });
   $('passB').addEventListener('click', () => controller.act({ type: 'pass' }));
   $('taptap').addEventListener('dblclick', () => controller.act({ type: 'drawPiece' }));
   items.setup({

@@ -3,6 +3,7 @@
 import { $, hide, restartClass, show } from './dom.js';
 import { play } from './audio.js';
 import * as board from './board.js';
+import { fx } from './fx.js';
 import { ITEM_TEXTS, equippedSprite, objectSprite, offerSprite } from './sprites.js';
 import { isPaused, nextClick, wait } from './timing.js';
 import { say } from './tts.js';
@@ -120,6 +121,7 @@ export async function openBox(offer) {
   show(image);
   image.style.pointerEvents = 'none';
   await wait(1110);
+  fx('boxLanded');
   play('boxFall', { volume: 0.6 });
   play('boxFall2', { volume: 0.4 });
   await wait(1000);
@@ -132,6 +134,7 @@ export async function openBox(offer) {
   image.style.pointerEvents = 'none';
 
   image.src = '../sprites/UI/box/caixabrindose.png';
+  fx('boxOpened');
   play('boxOpen');
   await wait(1200);
   image.src = '../sprites/UI/box/caixa30.png';
@@ -163,6 +166,7 @@ export async function closeBox(item) {
   await wait(200);
   box().src = '../sprites/UI/box/caixadesaparece.png';
   await wait(100);
+  fx('boxDestroyed');
   play('boxDestroyed', { from: 0.5 });
   await wait(1300);
   hide(box());

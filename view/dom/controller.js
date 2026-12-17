@@ -14,6 +14,7 @@ import * as hand from './hand.js';
 import * as hud from './hud.js';
 import * as items from './items.js';
 import * as juice from './juice.js';
+import { fx } from './fx.js';
 import { kindOf } from './sprites.js';
 import { isPaused, wait } from './timing.js';
 
@@ -87,6 +88,7 @@ const HANDLERS = {
   async piecePlayed(ev) {
     const kind = kindOf(ev.id);
     hand.hideInfo();
+    fx(kind === 'c' ? 'bottle' : 'play', { uid: ev.uid, id: ev.id });
     hand.remove(ev.uid);
     setHandCount(handCount - 1);
     handScore.player += ev.points;
@@ -103,12 +105,14 @@ const HANDLERS = {
       return;
     }
 
-    const img = await board.place({ id: ev.id, flipped: ev.flipped, x2: ev.x2 });
+    const img = await board.place({ id: ev.id, flipped: ev.flipped, x2: ev.x2, uid: ev.uid });
     playerScored(ev);
+    fx('score', { img, points: ev.points, x2: ev.x2 });
 
     if (kind === 'e') {
       // Mecha, la TNT se quema en la mesa, la mano tiembla y explota.
       tntImage = img;
+      fx('fuse', { img });
       play('tntHover', { volume: 1 });
       await wait(2500);
       img.classList.add('burn-effect');
@@ -116,24 +120,27 @@ const HANDLERS = {
       img.classList.add('burn-effect-active');
       await wait(100);
       stop('tntHover');
+      fx('explosion', { img });
       await hand.shake(true);
       play('tntBurn', { volume: 0.4 });
     }
   },
 
   async bottlePiece(ev) {
-    await board.place({ id: ev.id, flipped: ev.flipped });
+    await board.place({ id: ev.id, flipped: ev.flipped, origin: 'bottle' });
     if (bottleScore) bottleScore();
     bottleScore = null;
   },
 
   async pieceBurned(ev) {
     if (ev.cause === 'tnt') {
+      fx('blast', { uid: ev.uid });
       hand.remove(ev.uid);
     } else if (ev.cause === 'fire') {
       await wait(1200);
       play('fireBurn', { volume: 0.4 });
       await wait(100);
+      fx('burn', { uid: ev.uid, cause: 'fire' });
       await hand.burn(ev.uid);
       await wait(200);
     } else {
@@ -142,6 +149,7 @@ const HANDLERS = {
       play('fireBurn', { volume: 0.4 });
       await items.lastBurnSpark();
       await wait(100);
+      fx('burn', { uid: ev.uid, cause: 'lastBurn' });
       await hand.burn(ev.uid);
     }
     setHandCount(handCount - 1);
@@ -165,7 +173,7 @@ const HANDLERS = {
   },
 
   async ratPiecePlayed(ev) {
-    board.add({ id: ev.id, flipped: ev.flipped });
+    board.add({ id: ev.id, flipped: ev.flipped, origin: 'rat' });
     await wait(200);
     board.slide();
     handScore.rat = ev.ratScore;
@@ -223,9 +231,10 @@ const HANDLERS = {
   },
 
   async itemUsed(ev) {
+    fx('itemUsed', { item: ev.item, img: items.equippedImage() });
     if (ev.item === 'blank') {
       items.hideAfterUse();
-      await board.place({ id: 'blank' });
+      await board.place({ id: 'blank', origin: 'blank' });
     } else if (ev.item === 'demon') {
       items.hideAfterUse();
     } else if (ev.item === 'magnetic') {
@@ -240,11 +249,13 @@ const HANDLERS = {
       if (!piece) continue;
       if (demon) {
         play('demonChange', { volume: 0.6 });
+        fx('transform', { uid, cause: ev.cause });
         hand.update(piece);
         await wait(350);
       } else {
         play('turnOnE', { volume: 0.6 });
         await wait(250);
+        fx('transform', { uid, cause: ev.cause });
         hand.update(piece);
       }
     }

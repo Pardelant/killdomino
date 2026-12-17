@@ -118,9 +118,9 @@ export async function shake(on) {
 
 // ---- Hover e infoBox ----
 
-function showInfo(img) {
+// `rect`: dónde se ve la ficha, si no es donde está su <img> (una ficha 3D arrastrada).
+function showInfo(img, rect = stageRect(img)) {
   const info = $('infoBox');
-  const rect = stageRect(img);
   play('sonidoHoverDado');
   const hover = PIECE_HOVER[kindOf(img.dataset.id)];
   info.style.display = 'block';
@@ -135,18 +135,37 @@ function showInfo(img) {
 
 // ---- Entrada desde la vista 3D (raycasting): lo mismo que el ratón sobre el <img> ----
 
-export function hoverPiece(uid) {
+export function hoverPiece(uid, rect) {
   const img = elements.get(uid);
-  if (img) showInfo(img);
+  if (img) showInfo(img, rect);
 }
 
 export function leavePiece() {
   hideInfo();
 }
 
+// Devuelve la promesa de la jugada (se resuelve cuando la cola termina de animarla).
 export function clickPiece(uid) {
-  if (elements.has(uid)) onPieceClick(uid);
+  return elements.has(uid) ? Promise.resolve(onPieceClick(uid)) : Promise.resolve(false);
 }
+
+export const hasPiece = (uid) => elements.has(uid);
+
+// Cambia una ficha de sitio en la mano (delante de `beforeUid`, o al final). Es solo
+// presentación: el modelo no ordena la mano. Lo usa el arrastre de la vista 3D.
+export function movePiece(uid, beforeUid = null) {
+  const img = elements.get(uid);
+  if (!img) return;
+  const before = beforeUid === null ? null : elements.get(beforeUid);
+  container().insertBefore(img, before && before !== img ? before : null);
+}
+
+// Si la ficha encajaría ahora en la mesa (lo pregunta al modelo; la vista no decide).
+let playableCheck = () => null;
+export function setPlayableCheck(check) {
+  playableCheck = check;
+}
+export const isPlayable = (uid) => playableCheck(uid);
 
 export function hideInfo() {
   HOVER_SOUNDS.forEach(stop);
