@@ -17,6 +17,11 @@ async function demonLogic() {
         if (imagen.style.display != "none") {
             demonChange.currentTime = 0;
             demonChange.play();
+            // Sincronizar dadosVisibles con el cambio de ficha (igual que hace el imán)
+            let indice = dadosVisibles.indexOf(imagen.classList[1]);
+            if (indice !== -1) {
+                dadosVisibles[indice] = "66";
+            }
             imagen.src = `../sprites/dados/dado66.png`;
             imagen.className = `dado 66`;
             await esperar(350);
