@@ -35,7 +35,7 @@ Comando: `npm test`, que es `node game/test/run.js`, en el `package.json` raíz.
   config,                 // copia de la config usada
   rngState,               // entero: estado del PRNG
   nextUid,                // entero
-  phase,                  // 'playerTurn' | 'roundEnd' | 'box' | 'won' | 'lost'
+  phase,                  // 'new' (antes de start) | 'playerTurn' | 'roundEnd' | 'box' | 'won' | 'lost'
   cash,                   // entero (playerHP)
   record,                 // entero (récord previo, se actualiza según D5)
   bet,                    // apuesta actual (maxBet)
@@ -74,14 +74,14 @@ Comando: `npm test`, que es `node game/test/run.js`, en el `package.json` raíz.
 3. derrota si es ≤ 0, y entonces `phase = 'lost'`;
 4. moneda;
 5. récord;
-6. contar las apuestas superadas: mientras `cash >= bet`, `betsWon++`, `pendingBoxes++` y `bet *= betMultiplier`;
+6. contar las apuestas superadas (aunque pasen de `betsToWin`): mientras `cash >= bet`, `betsWon++`, `pendingBoxes++` y `bet = floor(bet × betMultiplier)` (`nextBet`);
 7. victoria si `betsWon >= betsToWin`, y entonces `phase = 'won'`; si no, `phase = 'roundEnd'`;
 8. reiniciar el estado de la mano (puntos, `bellTouched`, `wild`, usos por mano y descartar `hidden`).
 
 ## Eventos (para la vista; el modelo no los usa)
 Son objetos `{type, ...datos}` emitidos **en el orden en que ocurren**. La vista los anima en cola.
 
-`handDealt`, `startPiece`, `piecePlayed {uid, id, flipped, x2, points, openEnd}`, `pieceDrawn {uid}`, `pieceBurned {uid, cause:'fire'|'tnt'|'lastBurn'}`, `tntRemoved`, `bottlePiece {id, openEnd}`, `wildUsed`, `bell`, `ratPiecePlayed {id, flipped, points, ratScore}`, `ratTurnEnd`, `handEnded {diff, clean, money}`, `coinBonus {amount}`, `recordUpdated {record}`, `betWon {bet, betsWon}`, `boxOpened {offer}`, `itemPicked {item}`, `itemUsed {item}`, `piecesTransformed {uids, cause:'magnetic'|'demon'}`, `won`, `lost` e `invalid {reason}`.
+`handDealt {handNumber, uids, hiddenCount}`, `startPiece {id, openEnd}`, `piecePlayed {uid, id, flipped, x2, points, openEnd}`, `pieceDrawn {uid}`, `pieceBurned {uid, cause:'fire'|'tnt'|'lastBurn'}`, `tntRemoved {uid}`, `bottlePiece {id, flipped, openEnd}`, `wildUsed {uid}`, `bell`, `ratPiecePlayed {id, flipped, points, ratScore}`, `ratTurnEnd {count, ratScore}`, `handEnded {diff, clean, money}`, `coinBonus {amount}`, `recordUpdated {record}`, `betWon {bet, betsWon}`, `boxOpened {offer}`, `itemPicked {item}`, `itemUsed {item}`, `piecesTransformed {uids, cause:'magnetic'|'demon', openEnd?}` (el demonio incluye `openEnd: 6`), `won`, `lost` e `invalid {reason}`.
 
 Las acciones inválidas devuelven **el mismo estado** (sin cambios, ni siquiera en el RNG) y un solo evento `invalid`.
 

@@ -31,6 +31,12 @@ El trabajo va en la rama `3d`.
 | `mechanics/hand_UI.js` | Cursor propio, campana para pasar (`#passB`), doble clic en `#taptap` para robar, objetos |
 | `screen_resolution.js` | Reescala a mano con `screenX*N/1920` y reescribe reglas de `document.styleSheets` |
 
+## Modelo puro (`game/`, Fase 2)
+- **Reglas nuevas sin DOM**, en módulos ES. La API es `newGame` y `dispatch(state, action)`, que devuelve `{state, events}`.
+- **Reglas:** `docs/reglas/decisiones.md`, que prevalece sobre las specs de `docs/reglas/*.md`.
+- **Contrato:** `docs/arquitectura-modelo.md`.
+- Las reglas nuevas van en `game/`, no en `mechanics/`. El 2D viejo de `mechanics/` todavía no usa el modelo: eso es la Fase 3.
+
 ## Avisos importantes
 - **El estado vive en el DOM.** La identidad de una ficha es su `className` (`"dado 34 x2"`), y la mesa es la lista de `<img>` de `#manoJugada` junto con `caraNecesaria`.
 - **Los tiempos son lógica.** Hay unas 156 llamadas a `await esperar(ms)`/`setTimeout` mezcladas con las reglas. Cambiar una espera puede romper el orden del turno.
@@ -42,7 +48,8 @@ El trabajo va en la rama `3d`.
 - `npm install`: instalar dependencias.
 - `npm run start`: arrancar el juego con `electron-forge start`.
 - `npm run make`: generar el instalador.
-- No hay tests todavía. Se añadirán con `node --test` en la Fase 2.
+- `npm test`: tests del modelo (`node game/test/run.js`).
+- Sin Node, sirve el repo con un servidor estático y abre `game/test/index.html`. Ojo con la caché del navegador: usa un servidor que envíe `Cache-Control: no-store`.
 
 ## Git
 - **`origin`:** el fork, `Pardelant/killdomino`.

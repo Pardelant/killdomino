@@ -63,32 +63,19 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 ## Fase 2: Modelo de estado puro (la fase clave)
 **Objetivo:** que las reglas funcionen **sin DOM**. Esta fase es el 70 % del valor del proyecto.
 
-Hazla en **4 sesiones separadas**:
+**Hecha.** El modelo está en `game/`, con 273 tests que pasan.
+- [x] **2a. Diseño.** Reglas originales extraídas a `docs/reglas/{partida,fichas,ia,objetos}.md`. Decisiones a favor del jugador (D1-D24) en `docs/reglas/decisiones.md`. Contrato en `docs/arquitectura-modelo.md`.
+- [x] **2b. Fichas y combos** (`game/hand.js`, `game/pieces.js`): una función por tipo de ficha, sin duplicación.
+- [x] **2c. IA de la rata** (`game/rat.js`): 39 líneas en lugar de 700. La rata sigue inventándose las fichas; darle una mano real queda como mejora opcional.
+- [x] **2d. Rondas, cajas y objetos** (`game/round.js`, `game/items.js`).
+- [x] **Economía calibrada por simulación:** apuestas 200 → 300 → 450 (`docs/reglas/simulacion.md`).
+- [x] **Simulación de partidas enteras sin ventana:** `game/sim.js`.
 
-### 2a. Diseño (modo plan)
-- [ ] Diseñar `game/state.js`: `hand[]`, `board[]`, `openEnd`, `bag[]`, `turn`, `combo`, `hp`, `bet`, `items[]`, `flags`.
-- [ ] Diseñar las acciones puras: `playPiece()`, `drawPiece()`, `pass()`, `endRound()`, `applyItem()`. Cada una devuelve el nuevo estado más una **lista de eventos** (`{type:'piecePlayed', ...}`) que luego se animan.
-- [ ] Preparar pruebas con `node --test`, sin dependencias.
+**Cómo ejecutar los tests:**
+- Con Node: `npm test`.
+- Sin Node: sirve el repo con un servidor estático y abre `game/test/index.html`.
 
-**Modelo:** Opus, `xhigh`, modo plan · **Tokens:** ~200–300k
-
-### 2b. Fichas y combos
-- [ ] Pasar las reglas de `mechanics/pieces_logic.js` y `mechanics/combo_logic.js` al modelo. El `switch` duplicado 8 veces debe quedar en **una sola** función por tipo de ficha.
-
-**Modelo:** Opus, `high` · **Tokens:** ~300–400k
-
-### 2c. IA de la rata
-- [ ] Pasar `mechanics/ia.js` (una función de 700 líneas) al modelo.
-- [ ] Opcional: darle a la rata una **mano real** en vez de inventarse fichas.
-
-**Modelo:** Opus, `high` · **Tokens:** ~200–400k
-
-### 2d. Rondas, cajas y objetos
-- [ ] Pasar `mechanics/roundGains.js`, `mechanics/turn.js` y `mechanics/box_logic.js` al modelo.
-
-**Modelo:** Opus, `high` · **Tokens:** ~200–400k
-
-**Listo cuando:** `node --test` simula una partida entera por consola, sin abrir la ventana.
+**Pendiente para la Fase 3:** el 2D viejo **todavía no usa** el modelo. Las decisiones D1-D24 (salvo D8) solo se notarán en el juego cuando la vista lea de `game/`.
 
 ---
 

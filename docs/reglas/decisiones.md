@@ -12,7 +12,7 @@ Los valores numéricos viven en `game/config.js`. Los marcados con *(ajustado po
 |---|---|---|---|
 | D1 | **`x2` vuelve como bonus raro.** Cada ficha **normal** que recibe el jugador (al repartir) tiene un 10 % de probabilidad de ser `x2`. Al jugarla, **sus** puntos cuentan doble. No duplica el combo acumulado. | Todas las fichas eran `x2` y se duplicaba el combo de toda la mano (crecimiento exponencial). Tras la Fase 1, ninguna lo era. | Recupera la emoción de la mecánica sin romper la economía. |
 | D2 | **El dinero es siempre entero.** Las ganancias de la mano se redondean con `Math.ceil`, así que las ganancias suben y las pérdidas se reducen. | Había decimales `.5`. | Favorece al jugador y evita números raros en pantalla. |
-| D3 | **Progresión de apuestas configurable:** `initialBet`, `betMultiplier` y `betsToWin` *(ajustado por simulación)*. | 100 → 5 000 → 250 000, pensado para la puntuación exponencial de `x2`. | Sin la puntuación exponencial, 250 000 era inalcanzable. |
+| D3 | **Apuestas 200 → 300 → 450:** `initialBet` 200, `betMultiplier` 1,5 (redondeando hacia abajo) y `betsToWin` 3, calibrados por simulación (ver `simulacion.md`). La primera apuesta ya no es gratis. | 100 → 5 000 → 250 000, pensado para la puntuación exponencial de `x2`. | Sin la puntuación exponencial, 250 000 era inalcanzable. |
 | D4 | **Una caja por cada apuesta superada.** Si en una mano el dinero supera varios umbrales a la vez, cuenta todos y abre una caja por cada uno, en orden. | Solo contaba uno. | Favorece al jugador. |
 | D5 | **Récord = `max(récord, dinero)`.** Se guarda al terminar cada mano, al ganar y al perder. | Se guardaba tras el turno de la rata y al ganar. | Antes se perdían récords. |
 | D6 | **Se pierde con dinero ≤ 0 al cerrar la mano.** Es el único punto de derrota. | Además se comprobaba tras el turno de la rata, de forma redundante. | Simplifica. |
@@ -35,7 +35,7 @@ Los valores numéricos viven en `game/config.js`. Los marcados con *(ajustado po
 | D13 | **El comodín (ficha blanca) lo consume la siguiente ficha que juegue el jugador, sea del tipo que sea, y caduca al terminar la mano.**<br>• Con una ficha normal o transparente, el jugador puede elegir qué cara queda abierta (`side`). Por defecto queda la mayor, porque puntúa más.<br>• Con imán `n`/`p`, la ficha encaja siempre. | Solo lo consumían las normales. Con otros tipos se quedaba pegado indefinidamente. |
 | D14 | **El fuego puntúa siempre su cara (+X)**, también cuando era la última ficha. Si queda alguna, quema una al azar; la quemada no puntúa. | Como última ficha no puntuaba. |
 | D15 | **La TNT quema `floor(R/2)` fichas al azar** (R = fichas en mano tras jugarla) y desaparece de la mesa. No cambia el extremo abierto y puntúa ese extremo. | Igual (era lo que se jugaba de verdad; solo el comentario decía "todas menos 1"). |
-| D16 | **La cerveza pone en la mesa la ficha `cX`**, donde `c` es el extremo anterior y `X` es uniforme de 1 a 6. El extremo nuevo es `X` y puntúa +X. | Ponía `1X`, lo que rompía la cadena visual. |
+| D16 | **La cerveza pone en la mesa la ficha `cX`**, donde `c` es el extremo anterior y `X` es uniforme de 1 a 6. El extremo nuevo es `X` y puntúa +X. En el estado se guarda como id canónico (cara menor primero) más `flipped`, igual que las fichas de la rata. | Ponía `1X`, lo que rompía la cadena visual. |
 | D17 | **Las fichas quemadas se eligen con un índice aleatorio de la mano**, sin reordenarla. | Barajaba la mano entera. |
 
 ## Objetos
@@ -44,8 +44,8 @@ Los valores numéricos viven en `game/config.js`. Los marcados con *(ajustado po
 |---|---|---|
 | D18 | **lastBurn** (pasivo) actúa al instante, sin espera: si tras una acción del jugador queda **exactamente 1 ficha en mano y no quedan fichas por robar**, esa ficha se quema (no puntúa) y la mano termina. | Actuaba tras 2,3 s aunque quedaran fichas por robar (se perdían) y se disparaba dos veces. |
 | D19 | **Ficha blanca:** se puede usar **una vez por mano**. | En la práctica era de un solo uso por objeto, aunque el comentario decía "una vez por ronda". |
-| D20 | **Demonio:** un solo uso por objeto obtenido (es muy fuerte). Convierte todas las fichas de la mano en `66` **y pone el extremo abierto en 6**, para que se puedan jugar al momento. | No tocaba el extremo, así que podía bloquear la mano. |
-| D21 | **Imán:** una vez por mano. Invierte `n` ↔ `p` en las fichas de la mano en ese momento. | Igual. |
+| D20 | **Demonio:** un solo uso por objeto obtenido (es muy fuerte). Convierte todas las fichas de la mano en `66` (sin `x2`, como el original) **y pone el extremo abierto en 6**, para que se puedan jugar al momento. | No tocaba el extremo, así que podía bloquear la mano. |
+| D21 | **Imán:** una vez por mano. Invierte `n` ↔ `p` en las fichas de la mano en ese momento. El uso se gasta aunque no haya ninguna `n`/`p`, igual que en el original. | Igual. |
 | D22 | **La caja ofrece 3 objetos distintos, sin el que ya tienes**, con un barajado justo (Fisher-Yates). | El barajado estaba sesgado y podía ofrecer el objeto que ya tenías. |
 | D23 | **tedTalk sale del catálogo** hasta que tenga un diseño. Su sprite y su texto se conservan. | Era un objeto trampa: no hacía nada y te quitaba el pasivo anterior. |
 | D24 | **Un solo objeto a la vez.** Elegir uno nuevo sustituye al anterior (y sus pasivos). | Igual. |
