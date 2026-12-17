@@ -5,6 +5,7 @@
 import { $, hide, show } from './dom.js';
 import { duckForPause, restoreAfterPause } from './audio.js';
 import { isPaused, setPaused } from './timing.js';
+import { openRulebook } from '../rulebook.js';
 
 export function togglePause() {
   const stage = $('stage');
@@ -27,4 +28,6 @@ export function setupPause({ quit }) {
     if (event.key === 'Escape' && !event.repeat) togglePause();
   });
   $('exitButton').addEventListener('click', quit);
+  // El reglamento se abre encima de la pausa; la partida sigue en pausa mientras se lee.
+  $('rulesButton').addEventListener('click', () => openRulebook());
 }

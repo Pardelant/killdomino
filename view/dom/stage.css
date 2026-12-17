@@ -116,6 +116,12 @@ body {
     margin-bottom: 216px;
 }
 
+/* Tres opciones (SETTINGS, HOUSE RULES, EXIT): una debajo de otra. */
+.pauseMenu button {
+    display: block;
+    margin: 22px auto 0;
+}
+
 .objectContainer {
     top: 378px;
     margin-left: 1152px;
