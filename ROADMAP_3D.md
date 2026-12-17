@@ -108,10 +108,23 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 ## Fase 4: Infraestructura moderna
 **Objetivo:** preparar el proyecto para Three.js.
 
-- [ ] Pasar Electron Forge a su **plantilla con Vite** y convertir los 17 `<script>` globales en módulos ES (`import`/`export`).
-- [ ] Actualizar `three` y empezar a usarlo de verdad.
-- [ ] Opcional: `contextIsolation: true` con un preload para el IPC.
-- [ ] Comprobar que `npm run make` sigue generando el instalador.
+- [x] Pasar Electron Forge a su **plantilla con Vite** y convertir los 17 `<script>` globales en módulos ES (`import`/`export`).
+- [x] Actualizar `three` y empezar a usarlo de verdad.
+- [x] Opcional: `contextIsolation: true` con un preload para el IPC.
+- [x] Comprobar que `npm run make` sigue generando el instalador.
+
+**Resultado:**
+- **Forge con el plugin de Vite** (el de su plantilla). `electron/main.js`, `electron/preload.js` y las escenas son módulos ES. Recursos en `public/`.
+- **Menú en módulos:** `view/menu.js`, `view/record.js` y `view/desktop.js`. Ya no quedan scripts globales.
+- **Aislamiento:** `contextIsolation: true` y sin `nodeIntegration`. Las páginas solo ven `window.killdominoDesktop`.
+- **Récord:** lo guarda el proceso principal en `record.json`, porque con el servidor de Vite la página cambia de origen y no vería el `localStorage` de `file://`. Se migra el récord antiguo.
+- **Squirrel:** el instalador de Windows crea y quita los accesos directos (`electron/squirrel.js`).
+- **`three`:** pasa a r187. En esta fase solo se comprueba que Vite lo sirve y que WebGL2 dibuja dentro de Electron; el primer `<canvas>` llega en la Fase 5.
+- **Arreglo para Node 26:** `extract-zip` se sustituye por `@electron-internal/extract-zip` (`overrides`). Sin eso, `npm run make` se cortaba en silencio, igual que la instalación de Electron.
+- **Comprobado:**
+  - partidas automáticas completas con `npm run start` (Vite) y con el ejecutable empaquetado (`file://` dentro del asar), sin errores ni avisos en consola;
+  - Escape, récord y navegación a win/lose;
+  - `npm run make` genera `killdomino-1.0.0 Setup.exe`.
 
 **Modelo:** Sonnet, `high` · **Tokens:** ~200–400k
 **Listo cuando:** el juego 2D arranca con Vite y el empaquetado funciona.
@@ -122,7 +135,7 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 **Antes de la sesión, sin gastar tokens:** decide el estilo. Busca 3 o 4 imágenes de referencia y elige la cámara: fija, inclinada, "sentado a la mesa".
 
 - [ ] Crear `view/three/`: un `<canvas>` debajo de la interfaz DOM.
-- [ ] Mesa: un plano con la textura `sprites/UI/backgrounds/tapete.png`.
+- [ ] Mesa: un plano con la textura `public/sprites/UI/backgrounds/tapete.png`.
 - [ ] Fichas **generadas por código**: una caja con bordes redondeados y las caras texturizadas con los sprites actuales. Usar `NearestFilter` para no perder el pixel-art.
 - [ ] Clic sobre fichas mediante **raycasting**.
 - [ ] Ajustar el aspect de la cámara al redimensionar la ventana. Esto sustituye `screen_resolution.js`.

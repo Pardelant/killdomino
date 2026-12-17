@@ -10,12 +10,17 @@ Se está migrando a un **híbrido 2.5D** (Three.js para la mesa y las fichas, in
 El trabajo va en la rama `3d`.
 
 ## Tecnología
-- **Electron 33** con Electron Forge. `main.js` crea la ventana (1920x1080, pantalla completa, sin marco) con `nodeIntegration: true` y `contextIsolation: false`. Carga `scenes/*.html` con `file://`.
-- **Módulos ES sin framework.** `scenes/game.html` carga un solo `<script type="module">`, `view/dom/main.js`. El menú (`scenes/main_menu.html`) sigue con scripts clásicos.
+- **Electron 33 + Electron Forge con el plugin de Vite 5** (desde la Fase 4).
+  - `electron/main.js` (módulo ES que Vite compila a `.vite/build/main.js`) crea la ventana: 1920x1080, pantalla completa, sin marco, `contextIsolation: true` y sin `nodeIntegration`.
+  - `electron/preload.js` expone a las páginas `window.killdominoDesktop` (`closeApp`, `readRecord`, `saveRecord`). Es lo único de Node que ven.
+  - **Escenas:** `scenes/*.html` son las entradas de Vite (`vite.renderer.config.mjs`). Con `npm run start` las sirve el servidor de Vite; empaquetadas, se cargan con `file://` desde `.vite/renderer/main_window/`. Navegan entre sí con enlaces relativos.
+  - **Recursos:** sprites, sonidos, música y fuentes están en `public/` y se copian tal cual. Las rutas (`../sprites/…`) se siguen escribiendo relativas a `scenes/`.
+- **Módulos ES sin framework.** Cada escena carga un solo `<script type="module">`: `view/menu.js` el menú y `view/dom/main.js` el juego.
 - **Dibujo con DOM + CSS:** `<img>` con sprites, CSS Grid, `position:absolute` y `@keyframes` en `CSS/game_scene.css`, más `view/dom/stage.css`.
-- **No hay canvas ni WebGL.** `three` está en `package.json` pero no se usa.
+- **Todavía no hay canvas ni WebGL en el juego.** `three` (r187) está instalado y comprobado en Electron; se empieza a usar en la Fase 5.
 - **Audio:** unas 55 etiquetas `<audio>` en `scenes/game.html`, que reproduce `view/dom/audio.js` por id.
-- **Persistencia:** el récord se guarda en `localStorage` con la clave `data` (la lee `player_data_Script.js` en el menú).
+- **Persistencia:** el récord lo guarda el proceso principal en `record.json`, en la carpeta de datos de la app (`electron/record.js`). La primera vez migra el antiguo `localStorage` (clave `data`). En un navegador, `view/record.js` usa ese `localStorage`.
+- **Dependencias con Node 26:** `extract-zip` se sustituye (`overrides` de `package.json`) por `@electron-internal/extract-zip`, porque el original se cuelga sin error y rompe la instalación de Electron y `npm run make`.
 
 ## Arquitectura (desde la Fase 3)
 - **Modelo puro (`game/`):** las reglas, sin DOM. La API es `newGame` y `dispatch(state, action)`, que devuelve `{state, events}`.
@@ -35,20 +40,22 @@ El trabajo va en la rama `3d`.
 | `items.js`, `tts.js` | Caja, oferta, objeto equipado y frases de la rata |
 | `stage.js`, `pause.js`, `timing.js`, `audio.js`, `sprites.js`, `dom.js` | Escalado del escenario y cursor, pausa, esperas pausables, sonido, rutas de sprites y utilidades |
 
+Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récord) y `view/desktop.js` (puente con el preload; en un navegador hace lo equivalente).
+
 ## Avisos importantes
 - **Las reglas van en `game/`; la vista solo dibuja.** Si algo cambia el resultado de la partida, es del modelo y lleva test.
 - **Los tiempos son solo presentación.** Las esperas (`wait` de `view/dom/timing.js`) respetan la pausa. Cambiarlas no cambia las reglas.
 - **Escenario fijo de 1920x1080.** `#scaler` lo escala a la ventana. Usa px del escenario, no `vw`/`vh`.
-- **Depurar la vista:** `scenes/game.html?speed=20` acelera las esperas, y `window.killdomino` da `state()` y `act(action)` en la consola.
+- **Depurar la vista:** `scenes/game.html?speed=20` acelera las esperas, y `window.killdomino` da `state()`, `act(action)` y `legalPlays` en la consola.
 - **Nombres mezclados** en español, inglés y gallego en el HTML y el CSS. No los renombres salvo que la tarea lo pida.
 
 ## Comandos
 - `npm install`: instalar dependencias.
-- `npm run start`: arrancar el juego con `electron-forge start`.
-- `npm run make`: generar el instalador.
+- `npm run start`: arrancar el juego con `electron-forge start` (servidor de Vite y Electron).
+- `npm run web`: solo el servidor de Vite, para abrir el juego en un navegador (`http://localhost:5173/scenes/main_menu.html` o `…/game.html`).
+- `npm run make`: generar el instalador en `out/make/` (el ejecutable sin instalar queda en `out/killdomino-win32-x64/`).
 - `npm test`: tests del modelo (`node game/test/run.js`).
 - Sin Node, sirve el repo con un servidor estático y abre `game/test/index.html`. Ojo con la caché del navegador: usa un servidor que envíe `Cache-Control: no-store`.
-- La escena de juego también se abre en un navegador desde ese servidor (`scenes/game.html`): sin Electron, win y lose navegan directamente a sus páginas.
 
 ## Git
 - **`origin`:** el fork, `Pardelant/killdomino`.
