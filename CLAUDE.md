@@ -21,7 +21,7 @@ El trabajo va en la rama `3d`.
 | Archivo | Qué hace |
 |---|---|
 | `main.js` | Ventana e IPC: `win`, `lose`, `close-app`, `trigger-pause` (Escape), `screen-resolution` |
-| `data/global_variables.js` | Unas 40 globales mutables: bolsa de fichas `dados`, `playerHP`, `maxBet`, `caraNecesaria`, banderas de objetos y `esperar(ms)` |
+| `data/global_variables.js` | Unas 40 globales mutables: bolsa de fichas `dadosBase`/`dados`, `playerHP`, `maxBet`, `caraNecesaria`, banderas de objetos y `esperar(ms)` |
 | `scene_scripts/game_root_loader.js` | Reparte la mano inicial y crea los `<img>` de las fichas |
 | `mechanics/pieces_logic.js` | El jugador coloca una ficha. Tiene un `switch` por tipo (`t`, `f`, `n`, `p`, `e`, `c`, `x2`) con la colocación copiada en cada rama |
 | `mechanics/ia.js` | `turnoIA`, una única función de unas 700 líneas. La rata **no tiene mano**: se inventa las fichas |
@@ -34,12 +34,8 @@ El trabajo va en la rama `3d`.
 ## Avisos importantes
 - **El estado vive en el DOM.** La identidad de una ficha es su `className` (`"dado 34 x2"`), y la mesa es la lista de `<img>` de `#manoJugada` junto con `caraNecesaria`.
 - **Los tiempos son lógica.** Hay unas 156 llamadas a `await esperar(ms)`/`setTimeout` mezcladas con las reglas. Cambiar una espera puede romper el orden del turno.
-- **Bugs conocidos** (los trata la Fase 1 del roadmap):
-  - fichas que reciben `x2` siempre;
-  - victoria que nunca se alcanza;
-  - listener de `nextStage` que se acumula;
-  - espejo y tedTalk sin efecto;
-  - `damageCombo` declarada dos veces.
+- **Bugs de la Fase 1 ya arreglados.** Las decisiones de diseño pendientes (`x2`, `apuestasParaGanar`, equilibrado, tedTalk) están en `ROADMAP_3D.md`.
+- **Bolsa de fichas:** la lista completa está en `dadosBase` (`data/global_variables.js`); `randomizeHand()` genera `dados` a partir de ella.
 - **Nombres mezclados** en español, inglés y gallego. No los renombres salvo que la tarea lo pida.
 
 ## Comandos

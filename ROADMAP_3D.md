@@ -38,14 +38,21 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 ## Fase 1: Arreglar bugs conocidos (todavía en 2D)
 **Objetivo:** no portar errores al 3D. Además, esta fase sirve para **medir tu consumo real**.
 
-- [ ] Todas las fichas normales reciben la clase `x2` (`scene_scripts/game_root_loader.js:74`), y eso dispara la puntuación (`mechanics/combo_logic.js:25-37`).
-- [ ] La pantalla de victoria nunca aparece: nadie hace `ipcRenderer.send('win')`. Hay que decidir la condición de victoria.
-- [ ] El listener de `nextStage` se acumula en cada ronda (`mechanics/roundGains.js:100`). Usar `{ once: true }`.
-- [ ] La derrota solo se comprueba al final del turno de la IA (`mechanics/ia.js:707`).
-- [ ] El espejo no hace nada (el filtro de `game_root_loader.js:43-49` está comentado) y tedTalk tampoco tiene efecto (`mechanics/hand_UI.js`).
-- [ ] El demonio cambia la ficha sin actualizar `dadosVisibles` (`mechanics/box_logic.js:11-25`).
-- [ ] `damageCombo` está declarada dos veces (`data/global_variables.js:84` y `mechanics/ia.js:27`).
-- [ ] El HTML muestra "BET 200$" pero `maxBet` empieza en 100.
+- [x] Todas las fichas normales reciben la clase `x2` (`scene_scripts/game_root_loader.js:74`), y eso dispara la puntuación (`mechanics/combo_logic.js:25-37`). Ahora ninguna ficha recibe `x2`; la mecánica sigue en el código, pero sin usarse.
+- [x] La pantalla de victoria nunca aparece: nadie hace `ipcRenderer.send('win')`. Ahora se gana al superar `apuestasParaGanar` apuestas (3, provisional), y `win.html` tiene estilo y vuelta al menú.
+- [x] El listener de `nextStage` se acumula en cada ronda (`mechanics/roundGains.js:100`). Ahora usa `{ once: true }`.
+- [x] La derrota solo se comprobaba al final del turno de la IA (`mechanics/ia.js:707`). Ahora también se comprueba tras `gains()` en `checkIfRoundWin`, y una protección evita que se dispare dos veces.
+- [x] El espejo no hacía nada: se ha reactivado el filtro de dobles. Además, la bolsa de fichas está ahora en un único `dadosBase`. tedTalk **sigue sin efecto** (ver pendientes).
+- [x] El demonio cambiaba la ficha sin actualizar `dadosVisibles` (`mechanics/box_logic.js:11-25`).
+- [x] `damageCombo` estaba declarada dos veces: se ha quitado la local de `ia.js`, que no se usaba.
+- [x] El HTML mostraba "BET 200$" con `maxBet = 100`. Ahora el texto inicial se genera desde `maxBet`.
+
+**Decisiones de diseño pendientes** (las decide el equipo; no son bugs):
+- [ ] ¿Qué da el estado `x2` a una ficha: una probabilidad, un objeto o nada? Y si existe, ¿duplica el combo acumulado o solo esa ficha?
+- [ ] ¿Cuántas apuestas hay que superar para ganar (`apuestasParaGanar` en `data/global_variables.js`)? Sin `x2`, llegar a BET 250000 puede ser demasiado difícil.
+- [ ] Equilibrado: sin `x2`, las ganancias por mano bajan mucho. Revisar `betCombo` y la fórmula de `mechanics/roundGains.js:50-63`.
+- [ ] ¿Qué efecto tiene tedTalk?
+- [ ] ¿El imán debe anular los pasivos del objeto anterior (como hacen los demás objetos), o pueden acumularse?
 
 **Modelo:** Opus, `high` (un bug por mensaje) · **Tokens:** ~200–400k
 **Prompt:** `Lee ROADMAP_3D.md, Fase 1. Arregla solo el primer bug de la lista, explícame el cambio y espera a que lo pruebe.`
