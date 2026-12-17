@@ -144,6 +144,7 @@ body {
 
 .button{
     display: inline-block;
+    text-decoration: none; /* también en los enlaces (MENU de win y lose) */
     font-size: 2rem;
     color: white;
     cursor: pointer;
