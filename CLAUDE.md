@@ -17,7 +17,7 @@ El trabajo va en la rama `3d`.
   - **Recursos:** sprites, sonidos, música y fuentes están en `public/` y se copian tal cual. Las rutas (`../sprites/…`) se siguen escribiendo relativas a `scenes/`.
 - **Módulos ES sin framework.** Cada escena carga un solo `<script type="module">`: `view/menu.js` el menú y `view/dom/main.js` el juego.
 - **Dibujo con DOM + CSS:** `<img>` con sprites, CSS Grid, `position:absolute` y `@keyframes` en `CSS/game_scene.css`, más `view/dom/stage.css`.
-- **Todavía no hay canvas ni WebGL en el juego.** `three` (r187) está instalado y comprobado en Electron; se empieza a usar en la Fase 5.
+- **Vista 3D (desde la Fase 5):** `view/three/` dibuja con Three.js (r187) el tapete y las fichas en un `<canvas id="mesa3d">` debajo de la interfaz DOM. Se activa con F3 o `?view=3d` y se carga con import dinámico; en 2D no se descarga Three.js.
 - **Audio:** unas 55 etiquetas `<audio>` en `scenes/game.html`, que reproduce `view/dom/audio.js` por id.
 - **Persistencia:** el récord lo guarda el proceso principal en `record.json`, en la carpeta de datos de la app (`electron/record.js`). La primera vez migra el antiguo `localStorage` (clave `data`). En un navegador, `view/record.js` usa ese `localStorage`.
 - **Dependencias con Node 26:** `extract-zip` se sustituye (`overrides` de `package.json`) por `@electron-internal/extract-zip`, porque el original se cuelga sin error y rompe la instalación de Electron y `npm run make`.
@@ -40,13 +40,25 @@ El trabajo va en la rama `3d`.
 | `items.js`, `tts.js` | Caja, oferta, objeto equipado y frases de la rata |
 | `stage.js`, `pause.js`, `timing.js`, `audio.js`, `sprites.js`, `dom.js` | Escalado del escenario y cursor, pausa, esperas pausables, sonido, rutas de sprites y utilidades |
 
+`view/dom/viewmode.js` es el interruptor 2D/3D (F3, `?view=`, localStorage `killdomino.view`).
+
 Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récord) y `view/desktop.js` (puente con el preload; en un navegador hace lo equivalente).
+
+| Archivo de `view/three/` | Qué hace |
+|---|---|
+| `view3d.js` | Activa y desactiva la vista 3D, bucle de render y vuelta a 2D si se pierde el contexto WebGL |
+| `scene.js` | Renderer, cámara cenital (`CAMERA`), tapete, luces y `stageToTable` (px del escenario a la mesa) |
+| `tiles.js` | Fichas 3D: caja redondeada con el sprite; cada fotograma copian posición y clases de las `<img>` DOM; GIF decodificados con `ImageDecoder` |
+| `input.js` | Raycasting: hover, clic y doble clic sobre la mano, en `#stage` en fase de captura |
+
+**La vista 3D no tiene estado propio:** lee las `<img>` de `#manoJugada` y `#contenedor`, que en 3D siguen colocadas pero invisibles. Para cambiar dónde o cuándo aparece una ficha, se cambia la vista DOM; la 3D lo sigue sola.
 
 ## Avisos importantes
 - **Las reglas van en `game/`; la vista solo dibuja.** Si algo cambia el resultado de la partida, es del modelo y lleva test.
 - **Los tiempos son solo presentación.** Las esperas (`wait` de `view/dom/timing.js`) respetan la pausa. Cambiarlas no cambia las reglas.
 - **Escenario fijo de 1920x1080.** `#scaler` lo escala a la ventana. Usa px del escenario, no `vw`/`vh`.
-- **Depurar la vista:** `scenes/game.html?speed=20` acelera las esperas, y `window.killdomino` da `state()`, `act(action)` y `legalPlays` en la consola.
+- **Depurar la vista:** `scenes/game.html?speed=20` acelera las esperas, y `window.killdomino` da `state()`, `act(action)`, `legalPlays` y `view` (`get()`, `set('2d'|'3d')`, `three()`) en la consola.
+- **Coordenadas:** usa `toStage`/`stageRect` de `view/dom/stage.js` para pasar de la ventana al escenario. Deshacen la escala de `#scaler` y el temblor de `#stage`.
 - **Nombres mezclados** en español, inglés y gallego en el HTML y el CSS. No los renombres salvo que la tarea lo pida.
 
 ## Comandos

@@ -134,12 +134,29 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 ## Fase 5: Prototipo 3D mínimo
 **Antes de la sesión, sin gastar tokens:** decide el estilo. Busca 3 o 4 imágenes de referencia y elige la cámara: fija, inclinada, "sentado a la mesa".
 
-- [ ] Crear `view/three/`: un `<canvas>` debajo de la interfaz DOM.
-- [ ] Mesa: un plano con la textura `public/sprites/UI/backgrounds/tapete.png`.
-- [ ] Fichas **generadas por código**: una caja con bordes redondeados y las caras texturizadas con los sprites actuales. Usar `NearestFilter` para no perder el pixel-art.
-- [ ] Clic sobre fichas mediante **raycasting**.
-- [ ] Ajustar el aspect de la cámara al redimensionar la ventana. Esto sustituye `screen_resolution.js`.
-- [ ] Un interruptor para cambiar entre vista 2D y 3D mientras dure el desarrollo.
+- [x] Crear `view/three/`: un `<canvas>` debajo de la interfaz DOM.
+- [x] Mesa: un plano con la textura `public/sprites/UI/backgrounds/tapete.png`.
+- [x] Fichas **generadas por código**: una caja con bordes redondeados y las caras texturizadas con los sprites actuales. Usar `NearestFilter` para no perder el pixel-art.
+- [x] Clic sobre fichas mediante **raycasting**.
+- [x] Ajustar el aspect de la cámara al redimensionar la ventana. Esto sustituye `screen_resolution.js`.
+- [x] Un interruptor para cambiar entre vista 2D y 3D mientras dure el desarrollo.
+
+**Resultado:**
+- **Cámara cenital** (decisión del usuario): perspectiva casi vertical con 8° de inclinación, en `CAMERA` de `view/three/scene.js`. En el plano de la mesa, una unidad del mundo es un píxel del escenario.
+- **Cómo funciona:** la vista DOM sigue siendo el motor de colocación. Sus `<img>` de mesa y mano siguen ahí, invisibles, y cada fotograma cada ficha 3D copia el centro de su `<img>` y sus clases (x2, flipped, quemada, rechazada). Así el reparto, el deslizamiento de la mesa, la caja, la poda y el temblor de la TNT se ven en 3D sin tocar el controlador ni el modelo.
+- **Fichas:** `RoundedBoxGeometry` de hueso con el sprite en la cara de arriba (`NearestFilter`, sin mipmaps) y sombras de una lámpara.
+- **GIF especiales:** se decodifican fotograma a fotograma con `ImageDecoder` (WebCodecs), porque `drawImage` de un GIF da siempre el primero. Si falla, se ve el primer fotograma quieto.
+- **Entrada:** raycasting en `#stage` en fase de captura. El hover levanta la ficha y abre el infoBox; el clic la juega; un doble clic sobre una ficha no roba. Mientras la vista anima o en pausa no responde, como en 2D.
+- **Resize:** el escenario es siempre 16:9 (`#scaler` añade bandas), así que el aspect es fijo; al redimensionar cambia la resolución del canvas.
+- **`toStage` / `stageRect`:** ahora deshacen el temblor de `#stage` (clases shake1-7). Si no, en 3D el temblor se aplicaba dos veces y el rayo fallaba.
+- **Interruptor:** F3 en cualquier momento, `scenes/game.html?view=3d|2d`, y la última vista elegida se recuerda. Three.js se carga solo al entrar en 3D. Si se pierde el contexto WebGL y no vuelve en 3 s, se pasa a 2D.
+- **Comprobado:**
+  - partidas completas en 3D en el navegador, en `npm run start` y en el ejecutable empaquetado, con clics en coordenadas resueltos por raycasting y comprobando cada vez que el rayo da con la ficha pedida (0 fallos);
+  - en Electron, ratón y teclado reales: hover, clic, doble clic, F3, pausa;
+  - con el temblor máximo, 280 de 280 aciertos;
+  - revisión adversarial con 8 defectos confirmados y 1 probable, todos arreglados;
+  - 273 tests del modelo en verde.
+- **Pendiente para la Fase 6:** animaciones propias del 3D. Ahora las fichas aparecen, se deslizan y se queman siguiendo a las del DOM, sin físicas ni arcos.
 
 **Modelo:** Opus, `high` · **Tokens:** ~500k–1M
 **Listo cuando:** se juega una partida entera en 3D, aunque sea sin animaciones.
