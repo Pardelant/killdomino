@@ -11,7 +11,7 @@ If u want to do a mod to this game is so easy. U have to put the sprite of ur pi
 
 After implementing the sprites u have to go to the switch on this code and insert the case of ur piece and make the code.
 
-Ah! And one last thing... U have to put the name of ur pieces on the "global_variables.js" in the array "dados"
+Ah! And one last thing... U have to put the name of ur pieces on the "global_variables.js" in the array "dadosBase"
 
 Some notes:
 
