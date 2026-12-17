@@ -45,8 +45,8 @@ El trabajo va en la rama `3d`.
 
 Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récord) y `view/desktop.js` (puente con el preload; en un navegador hace lo equivalente).
 
-**Reglamento ("HOUSE RULES"):** `view/rulebook.js` lo dibuja (estilos en `CSS/rulebook.css`) y se abre desde el menú principal y desde la pausa.
-- Su texto, en inglés como el resto de la interfaz, está en `view/rulebook-data.js`.
+**Reglamento ("REGLAS DE LA CASA"):** `view/rulebook.js` lo dibuja (estilos en `CSS/rulebook.css`) y se abre desde el menú principal y desde la pausa.
+- Su texto, en español, está en `view/rulebook-data.js`. La fuente pixelada solo dibuja bien las tildes en mayúscula, así que `CSS/rulebook.css` lo pone todo en mayúsculas.
 - Cada ejemplo se comprobó con el modelo. Si cambia una regla en `game/`, cambia también su entrada.
 
 | Archivo de `view/three/` | Qué hace |
