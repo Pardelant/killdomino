@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, globalShortcut, screen } = require('electron')
+const { app, BrowserWindow, Menu, ipcMain, screen } = require('electron')
 let mainWindow;
 const createWindow = () => {
   mainWindow = new BrowserWindow({
@@ -49,11 +49,8 @@ app.whenReady().then(() => {
 
   //Eventos de teclado:
 
-  globalShortcut.register('Escape', () => {
-    // Abrir el menú de pausa
-    mainWindow.webContents.send('trigger-pause');
-    
-  });
+  // Escape (menú de pausa) lo escucha la propia página (view/dom/pause.js). Antes era un
+  // atajo global (globalShortcut) que le quitaba la tecla al resto de aplicaciones.
 
   // Escuchar el mensaje 'close-app' para cerrar la aplicación
   ipcMain.on('close-app', () => {
