@@ -35,14 +35,18 @@ function handLocked() {
   return classes.contains('busy') || classes.contains('paused');
 }
 
-// Borde superior de la mano (px del escenario).
-function handTop() {
+// Borde superior de la mano en el DOM (px del escenario), por si aún no hay fichas 3D.
+function domHandTop() {
   let top = Infinity;
   for (const img of document.querySelectorAll('#contenedor img.dado')) top = Math.min(top, stageRect(img).top);
   return Number.isFinite(top) ? top : 820;
 }
 
 export function createInput({ setRay, tiles }) {
+  // Las zonas (mano o mesa) y el orden de la mano se miden donde se VEN las fichas 3D:
+  // con la cámara del jugador no coinciden con las <img> del DOM.
+  const handTop = () => tiles.handTop() ?? domHandTop();
+
   let hovered = null;
   let pointer = null;   // última posición del puntero en px del escenario
   let press = null;     // { uid, x, y }: botón pulsado sobre una ficha (para arrastrar)
@@ -65,7 +69,10 @@ export function createInput({ setRay, tiles }) {
     hand.leavePiece();
     hovered = uid;
     tiles.setHovered(uid);
-    if (uid !== null) hand.hoverPiece(Number(uid));
+    if (uid === null) return;
+    // El texto de ayuda va sobre la ficha tal como se ve.
+    const tile = tiles.byUid(uid);
+    hand.hoverPiece(Number(uid), tile ? tiles.screenRect(tile) : undefined);
   }
 
   function pieceUnder(event) {
@@ -136,6 +143,8 @@ export function createInput({ setRay, tiles }) {
   function reorder(uid, x) {
     const others = [...document.querySelectorAll('#contenedor img.dado')].filter((img) => img.dataset.uid !== uid);
     const before = others.find((img) => {
+      const seen = tiles.screenX(img);
+      if (seen !== null) return seen > x;
       const rect = stageRect(img);
       return rect.left + rect.width / 2 > x;
     });
@@ -235,6 +244,8 @@ export function createInput({ setRay, tiles }) {
     if (dragging !== null) {
       // Pausa a mitad de arrastre (Escape) o la ficha ya no está: se suelta y vuelve.
       if (handLocked() || tiles.dragging() !== dragging) cancelDrag();
+      // La zona (mesa o mano) puede cambiar con el puntero quieto: F4 a mitad de arrastre.
+      else if (pointer) moveDrag(pointer.x, pointer.y);
       return;
     }
     if (hovered === null) return;

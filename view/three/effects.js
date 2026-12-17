@@ -46,7 +46,7 @@ const IDLE = {
 
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createEffects({ scene, tiles, stageToTable, kick, flashAt }) {
+export function createEffects({ scene, tiles, screenToTable, kick, flashAt }) {
   const glow = createParticles(scene, { max: 3000, additive: true });
   const dust = createParticles(scene, { max: 1500, additive: false });
   const timed = [];               // emisores con fecha de fin: { until, tick(dt) }
@@ -58,32 +58,36 @@ export function createEffects({ scene, tiles, stageToTable, kick, flashAt }) {
 
   // ---- Utilidades de posición ----
 
-  const tileTop = (tile) => {
-    const p = tile.group.position;
-    return { x: p.x, y: p.y, z: p.z + tiles.sizeOf(tile).depth / 2 * tile.group.scale.z };
-  };
-
-  // Un punto al azar sobre la cara de la ficha (sin tener en cuenta el giro: basta).
-  function onFace(tile, margin = 0.8) {
-    const k = tiles.sizeOf(tile);
-    const top = tileTop(tile);
-    const s = tile.group.scale;
-    return {
-      x: top.x + rand(-0.5, 0.5) * k.width * s.x * margin,
-      y: top.y + rand(-0.5, 0.5) * k.height * s.y * margin,
-      z: top.z + 2,
-    };
+  // Un punto de la ficha en sus coordenadas locales (x a lo ancho, y a lo alto, z hacia
+  // la cara), pasado al mundo: vale tumbada en la mesa y de pie en la mano del jugador.
+  const local = new THREE.Vector3();
+  function onTile(tile, x, y, z) {
+    const p = tile.group.localToWorld(local.set(x, y, z));
+    return { x: p.x, y: p.y, z: p.z };
   }
 
-  // Centro y medidas (en la mesa) de un elemento DOM; null si está oculto.
+  // Centro de la cara de la ficha.
+  const tileTop = (tile) => onTile(tile, 0, 0, tiles.sizeOf(tile).depth / 2 + 2);
+
+  // Un punto al azar sobre la cara de la ficha.
+  function onFace(tile, margin = 0.8) {
+    const k = tiles.sizeOf(tile);
+    return onTile(tile, rand(-0.5, 0.5) * k.width * margin, rand(-0.5, 0.5) * k.height * margin, k.depth / 2 + 2);
+  }
+
+  // Centro y medidas (en la mesa) de un rectángulo de la pantalla (px del escenario).
+  function screenBox(rect, height = 0) {
+    const a = screenToTable(rect.left, rect.top, height).clone();
+    const b = screenToTable(rect.left + rect.width, rect.top + rect.height, height).clone();
+    return { center: a.clone().add(b).multiplyScalar(0.5), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+  }
+
+  // Lo mismo para un elemento DOM; null si está oculto.
   function elementBox(element, height = 0) {
     if (!element) return null;
     const client = element.getBoundingClientRect();
     if (!client.width && !client.height) return null;
-    const rect = stageRect(element);
-    const a = stageToTable(rect.left, rect.top, height).clone();
-    const b = stageToTable(rect.left + rect.width, rect.top + rect.height, height).clone();
-    return { center: a.clone().add(b).multiplyScalar(0.5), width: Math.abs(b.x - a.x), height: Math.abs(b.y - a.y) };
+    return screenBox(stageRect(element), height);
   }
 
   // Chispas que salen del contorno de un rectángulo hacia fuera (visibles aunque el
@@ -128,12 +132,13 @@ export function createEffects({ scene, tiles, stageToTable, kick, flashAt }) {
       });
     },
     fuse(tile) {
-      // La mecha de la TNT asoma por arriba de la ficha.
-      const top = tileTop(tile);
+      // La mecha de la TNT asoma por un extremo de la ficha (arriba en la mano; a la
+      // izquierda en la mesa, donde la ficha está girada).
       const k = tiles.sizeOf(tile);
       const vertical = tile.kind === 'hand';
+      const top = onTile(tile, vertical ? 0 : -k.width * 0.35, vertical ? k.height * 0.38 : 0, k.depth / 2 + 4);
       glow.emit({
-        x: top.x + (vertical ? 0 : -k.width * 0.35), y: top.y + (vertical ? k.height * 0.38 : 0), z: top.z + 4,
+        ...top,
         count: 1, dir: [0, 0, 1], spread: 0.9, speed: [60, 220], colors: SPARK, sizes: [3, 6],
         lifeMs: [200, 450], gravityZ: -500, dragPerSecond: 0.6,
       });
@@ -218,19 +223,20 @@ export function createEffects({ scene, tiles, stageToTable, kick, flashAt }) {
       sparkRing(box.center, { width: box.width * 0.9, height: box.height * 0.9, count: 36, colors: ITEM_COLORS[item] || GOLD, speed: [100, 300] });
     },
     boxLanded() {
-      const at = stageToTable(960, 700, 0).clone();
-      dustRing(at, { width: 900, height: 420, count: 60, speed: [150, 420], sizes: [10, 20] });
+      // Las medidas son de pantalla (px del escenario): se pasan a la mesa con la cámara.
+      const box = screenBox({ left: 510, top: 490, width: 900, height: 420 }, 0);
+      dustRing(box.center, { width: box.width, height: box.height, count: 60, speed: [150, 420], sizes: [10, 20] });
       kick(0.8);
     },
     boxOpened() {
       // El sprite de la caja tapa el centro (aprox. 630x480 px del escenario).
-      const at = stageToTable(960, 540, 40).clone();
-      sparkRing(at, { width: 640, height: 480, count: 90, speed: [200, 560] });
-      flashAt(at.x, at.y, 0.8, 0xfff0b0);
+      const box = screenBox({ left: 640, top: 300, width: 640, height: 480 }, 40);
+      sparkRing(box.center, { width: box.width, height: box.height, count: 90, speed: [200, 560] });
+      flashAt(box.center.x, box.center.y, 0.8, 0xfff0b0);
       kick(0.3);
     },
     boxDestroyed() {
-      const at = stageToTable(960, 600, 20).clone();
+      const at = screenToTable(960, 600, 20).clone();
       dust.emit({ ...at, count: 90, spread: 1, dir: [0, 0, 1], up: 200, speed: [200, 650], colors: WOOD, sizes: [8, 16], lifeMs: [500, 1100], gravityZ: -600, dragPerSecond: 0.5, jitter: 200 });
       kick(0.5);
     },
@@ -310,7 +316,10 @@ export function createEffects({ scene, tiles, stageToTable, kick, flashAt }) {
     }
     const k = tiles.sizeOf(tile);
     const s = tile.group.scale;
-    halo.position.set(tile.group.position.x, tile.group.position.y, 1.2);
+    // Pegado a la espalda de la ficha y con su giro: bajo ella en la mesa, detrás si está
+    // de pie en la mano del jugador.
+    halo.position.copy(tile.group.localToWorld(local.set(0, 0, -k.depth / 2 + 1.2 / Math.max(s.z, 0.001))));
+    halo.quaternion.copy(tile.group.quaternion);
     // `s` ya incluye la quema (el grupo se encoge): el halo se apaga con la ficha.
     halo.scale.set(Math.max(k.width * 1.9 * s.x, 0.001), Math.max(k.height * 1.45 * s.y, 0.001), 1);
     halo.material.opacity = (0.45 + Math.sin(now / 260) * 0.2) * Math.min(tile.burn, 1);

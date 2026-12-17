@@ -1,5 +1,8 @@
 // Vista 3D de la mesa: Three.js dibuja el tapete, las fichas y los efectos; el resto de
 // la interfaz sigue en el DOM. Se activa y desactiva en caliente (view/dom/viewmode.js).
+//
+// Cámara: la del jugador (sentado a la mesa, por defecto) o la cenital. F4 cambia de una
+// a otra, `?camera=player|top` fuerza una al cargar y la última se recuerda.
 
 import { $ } from '../dom/dom.js';
 import { stageScale, toStage } from '../dom/stage.js';
@@ -17,14 +20,43 @@ let frame = 0;
 let last = 0;
 let onFail = () => {};
 
+const CAMERA_KEY = 'killdomino.camera';
+
+function initialCamera() {
+  const fromUrl = new URLSearchParams(window.location.search).get('camera');
+  if (fromUrl === 'player' || fromUrl === 'top') return fromUrl;
+  return localStorage.getItem(CAMERA_KEY) === 'top' ? 'top' : 'player';
+}
+
+let cameraMode = initialCamera();
+
+export function setCamera(mode, options) {
+  if (mode !== 'player' && mode !== 'top') return cameraMode;
+  cameraMode = mode;
+  localStorage.setItem(CAMERA_KEY, mode);
+  view?.setCameraMode(mode, options);
+  return mode;
+}
+
+export const getCamera = () => cameraMode;
+
+function onKey(event) {
+  // Sin modificadores: Alt+F4 cierra la ventana, no cambia la cámara.
+  if (event.key === 'F4' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && view) {
+    event.preventDefault();
+    setCamera(cameraMode === 'player' ? 'top' : 'player');
+  }
+}
+
 function build() {
   const context = createScene();
   const tiles = createTiles(context);
   const effects = createEffects({ ...context, tiles });
   const input = createInput({ setRay: context.setRay, tiles });
+  context.setCameraMode(cameraMode, { instant: true });
   const stage = $('stage');
   stage.insertBefore(context.canvas, stage.firstChild);
-  const onResize = () => effects.setScale(context.setResolution(stageScale()));
+  const onResize = () => context.setResolution(stageScale());
   window.addEventListener('resize', onResize);
   onResize();
 
@@ -49,6 +81,7 @@ function render(now) {
   view.tiles.sync(now);
   view.effects.update(now, dt);
   view.updateCamera(now, dt);
+  view.effects.setScale(view.pointScale()); // el fov cambia al pasar de una cámara a otra
   view.renderer.render(view.scene, view.camera);
   frame = requestAnimationFrame(render);
 }
@@ -59,6 +92,7 @@ export function enable({ fail } = {}) {
   view ||= build();
   view.input.attach();
   view.effects.attach();
+  document.addEventListener('keydown', onKey);
   last = 0;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
@@ -69,6 +103,7 @@ export function disable() {
   cancelAnimationFrame(frame);
   view.input.detach();
   view.effects.detach();
+  document.removeEventListener('keydown', onKey);
   view.tiles.clear();
   view.resetCamera();
 }
@@ -90,5 +125,7 @@ export function debug() {
     ...view,
     pickAt: (x, y) => view.input.pick(x, y),           // en px del escenario
     pickAtClient: (x, y) => { const p = toStage(x, y); return view.input.pick(p.x, p.y); },
+    cameraMode: getCamera,
+    setCamera,
   };
 }
