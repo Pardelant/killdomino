@@ -1,4 +1,4 @@
-// Reglamento ("HOUSE RULES"): qué hace cada ficha especial y cada objeto, con un ejemplo.
+// Reglamento ("REGLAS DE LA CASA"): qué hace cada ficha especial y cada objeto, con un ejemplo.
 // Se abre desde el menú principal y desde la pausa. Es solo presentación: el texto está en
 // view/rulebook-data.js y debe coincidir con las reglas del modelo (game/).
 //
@@ -13,7 +13,9 @@ const PAGE_HEIGHT = 1080;
 // Caja en la que cabe el dibujo grande de la entrada (px de la página).
 const ART_BOX = { width: 300, height: 330 };
 const MAX_ART_SCALE = 4;
-const ICON_BOX = 52;
+const ICON_BOX = 46;
+// Las etiquetas se guardan con una clave fija (da el color en rulebook.css) y se muestran así.
+const TAG_LABELS = { Basics: 'BÁSICO', Tile: 'FICHA', Active: 'ACTIVO', Passive: 'PASIVO' };
 
 let root = null;
 let page = null;
@@ -52,13 +54,13 @@ function fit() {
 function build() {
   root = el('div', 'rulebook');
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'House rules');
+  root.setAttribute('aria-label', 'Reglas de la casa');
   page = el('div', 'rbPage');
   const panel = el('div', 'rbPanel');
 
   const header = el('div', 'rbHeader');
-  header.append(el('h1', 'rbTitle', 'HOUSE RULES'));
-  const close = el('button', 'rbClose', 'BACK');
+  header.append(el('h1', 'rbTitle', 'REGLAS DE LA CASA'));
+  const close = el('button', 'rbClose', 'VOLVER');
   close.addEventListener('click', closeRulebook);
   header.append(close);
 
@@ -108,11 +110,11 @@ function renderDetail() {
   const text = el('div', 'rbText');
   const title = el('div', 'rbEntryTitle');
   title.append(el('h2', 'rbEntryName', item.name));
-  if (item.tag) title.append(el('span', `rbTag rbTag${item.tag}`, item.tag.toUpperCase()));
+  if (item.tag) title.append(el('span', `rbTag rbTag${item.tag}`, TAG_LABELS[item.tag] ?? item.tag));
   text.append(title, el('p', 'rbDescription', item.text));
   if (item.example) {
     const example = el('div', 'rbExample');
-    example.append(el('span', 'rbExampleLabel', 'EXAMPLE'), el('p', 'rbExampleText', item.example));
+    example.append(el('span', 'rbExampleLabel', 'EJEMPLO'), el('p', 'rbExampleText', item.example));
     text.append(example);
   }
   detail.append(art, text);

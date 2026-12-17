@@ -11,6 +11,9 @@
     justify-content: center;
     background-color: rgba(0, 0, 0, 0.82);
     font-family: 'PixelFont';
+    /* La fuente dibuja a-z como mayúsculas, pero las minúsculas con tilde (á, í, ú, ñ…) como
+       letras pequeñas: en mayúsculas todo se ve igual. */
+    text-transform: uppercase;
     image-rendering: pixelated;
     user-select: none;
 }
@@ -69,6 +72,7 @@
 
 .rulebook button {
     font-family: 'PixelFont';
+    text-transform: inherit;
     cursor: pointer;
     background: transparent;
     border: none;
@@ -167,8 +171,8 @@
 
 .rbIcon {
     flex: none;
-    width: 56px;
-    height: 56px;
+    width: 48px;
+    height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
