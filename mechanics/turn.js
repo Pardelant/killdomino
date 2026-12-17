@@ -67,6 +67,12 @@ async function checkIfRoundWin() {
             playerHP = 0;
         }
         vidaJugador.textContent = `CASH ${playerHP}$`;
+
+        //Comprobar derrota tras aplicar las ganancias/perdidas de la mano
+        if (playerHP <= 0) {
+            await lose();
+            return;
+        }
         vidaJugador.classList.add("vibrarHpLoss")
         await esperar(200);
         vidaJugador.classList.remove("vibrarHpLoss")
