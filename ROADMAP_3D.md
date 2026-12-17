@@ -166,10 +166,45 @@ Objetivo: llevar el juego a un **híbrido 2.5D**. La mesa y las fichas se dibuja
 ## Fase 6: Animaciones y efectos 3D
 Hazla en sesiones cortas, **una por bloque**:
 
-- [ ] Jugar y robar ficha con tweens (GSAP o `@tweenjs/tween.js`) enganchados a la cola de eventos.
-- [ ] Combos: sacudida de cámara y textos flotantes, que pueden seguir en DOM.
-- [ ] Fichas especiales: partículas para la TNT y el fuego, brillo para la botella, etc.
-- [ ] Cajas y objetos: aparición y apertura.
+- [x] Jugar y robar ficha con tweens (GSAP o `@tweenjs/tween.js`) enganchados a la cola de eventos.
+- [x] Combos: sacudida de cámara y textos flotantes, que pueden seguir en DOM.
+- [x] Fichas especiales: partículas para la TNT y el fuego, brillo para la botella, etc.
+- [x] Cajas y objetos: aparición y apertura.
+- [x] Agarrar fichas: el jugador puede coger una ficha de la mano con el ratón y moverla libremente por la mesa. Al soltarla sobre la mesa se juega (si no encaja, vuelve a la mano); al soltarla en la mano cambia de sitio.
+
+**Resultado:**
+- **Sin librería de tweens:** cada ficha 3D tiene una pose propia (posición, giro, escala) que persigue a la de su `<img>` DOM. Las animaciones toman esa pose un rato y la devuelven; las curvas están en `view/three/anim.js` y respetan `?speed=N`.
+- **Enganche con la cola:** `view/dom/fx.js` es un bus de avisos. `controller.js` e `items.js` avisan de lo que pasa (jugada, puntos, mecha, explosión, quema, cerveza, cambio de ficha, objeto, caja) y `view/three/effects.js` los escucha. En 2D nadie escucha. La mesa marca en cada `<img>` de dónde viene la ficha (`data-origin`: player, rat, start, blank, bottle) y su `uid`.
+- **Llegadas:**
+  - la ficha jugada vuela desde la mano (o desde donde la soltó el jugador) girando a horizontal;
+  - la de la rata viene desde arriba, la inicial cae girando y la blanca sale del objeto;
+  - el reparto y el robo salen boca abajo del contador y se dan la vuelta;
+  - el demonio y el imán voltean la ficha y cambian el sprite cuando está boca abajo;
+  - al aterrizar, polvo y un golpe de cámara.
+- **Combos:** temblor de cámara por "trauma", proporcional a los puntos, y chispas (arcoíris si es x2). Los textos `+N` siguen en el DOM. La cámara que tiembla no es la que coloca las fichas (`layout`), así que el temblor mueve todo el plano.
+- **Fichas especiales:** partículas de píxeles cuadrados (`view/three/particles.js`).
+  - El fuego echa llamas, la TNT chispas, el imán destellos azules y las x2 arcoíris.
+  - La cerveza tiene un halo dorado que late, y al beberla sube y se desvanece.
+  - La mecha de la TNT chisporrotea; la explosión trae fogonazo, humo y temblor fuerte, y las fichas quemadas salen volando con rebote.
+- **Caja y objetos:** la caja levanta polvo al caer, saca chispas de su contorno al abrirse y lanza astillas al romperse. Al usar un objeto salen chispas de su contorno.
+  - Como el canvas está debajo del DOM, los efectos de la interfaz salen del borde de los elementos.
+  - La oferta, bajo la pantalla oscura, no lleva partículas.
+- **Agarrar fichas** (`view/three/input.js`):
+  - **Agarrar:** se mantiene el botón y se mueve más de 8 px. La ficha se levanta, sigue al ratón y se inclina con el movimiento.
+  - **Halo bajo la ficha:** verde si encaja, rojo si no (lo responde el modelo con `legalPlays`).
+  - **Soltar en la mesa:** se intenta jugar y vuela desde ahí. Si no encaja, se rechaza y vuelve.
+  - **Soltar en la mano:** cambia de sitio (`hand.movePiece`, solo presentación).
+  - **Soltar fuera del escenario:** se cancela.
+  - **Pausa a mitad o ventana sin foco:** la ficha vuelve y no se juega nada.
+  - **Clic:** como en 2D, solo cuenta si se pulsa y se suelta sobre la misma ficha.
+- **Comprobado:**
+  - En Electron, con ratón y teclado reales:
+    - reordenar, soltar una ficha que no encaja (vuelve) y jugar arrastrando;
+    - Escape a mitad de arrastre, pulsar en el tapete y soltar sobre una ficha;
+    - hover, doble clic, F3 y pausa.
+  - Partida automática en 3D con clics, arrastres y reordenados, sin errores ni desajustes vista/modelo. Cada clic se comprueba contra el raycasting.
+  - Revisión adversarial: 11 defectos confirmados y 2 probables, todos arreglados.
+  - 273 tests del modelo en verde.
 
 **Modelo:** Opus, `high`; Sonnet para ajustes · **Tokens:** ~500k–1M
 

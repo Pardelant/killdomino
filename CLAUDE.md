@@ -38,6 +38,7 @@ El trabajo va en la rama `3d`.
 | `juice.js` | Combos `+N`, bips, temblor, viñeta, negativo y capa de música |
 | `gains.js`, `hud.js` | Pantalla de fin de mano (NEXT), cobro, moneda; marcadores CASH, BET y `n/3` |
 | `items.js`, `tts.js` | Caja, oferta, objeto equipado y frases de la rata |
+| `fx.js` | Bus de avisos de efectos (`fx`/`onFx`): la cola y la caja avisan de jugadas, explosiones, etc. para que la vista 3D los adorne |
 | `stage.js`, `pause.js`, `timing.js`, `audio.js`, `sprites.js`, `dom.js` | Escalado del escenario y cursor, pausa, esperas pausables, sonido, rutas de sprites y utilidades |
 
 `view/dom/viewmode.js` es el interruptor 2D/3D (F3, `?view=`, localStorage `killdomino.view`).
@@ -49,9 +50,13 @@ Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récor
 | `view3d.js` | Activa y desactiva la vista 3D, bucle de render y vuelta a 2D si se pierde el contexto WebGL |
 | `scene.js` | Renderer, cámara cenital (`CAMERA`), tapete, luces y `stageToTable` (px del escenario a la mesa) |
 | `tiles.js` | Fichas 3D: caja redondeada con el sprite; cada fotograma copian posición y clases de las `<img>` DOM; GIF decodificados con `ImageDecoder` |
-| `input.js` | Raycasting: hover, clic y doble clic sobre la mano, en `#stage` en fase de captura |
+| `input.js` | Raycasting: hover, clic, doble clic y arrastre de las fichas de la mano (soltar en la mesa juega, en la mano reordena), en `#stage` en fase de captura |
+| `effects.js` | Escucha los avisos de `view/dom/fx.js`: partículas, temblor de cámara, destellos y efectos continuos de las fichas especiales |
+| `particles.js`, `anim.js` | Partículas de píxeles cuadrados (un `THREE.Points` por sistema); curvas de easing y duraciones que respetan `?speed=N` |
 
 **La vista 3D no tiene estado propio:** lee las `<img>` de `#manoJugada` y `#contenedor`, que en 3D siguen colocadas pero invisibles. Para cambiar dónde o cuándo aparece una ficha, se cambia la vista DOM; la 3D lo sigue sola.
+- **Cómo se mueve:** cada ficha 3D persigue a su `<img>`, y las animaciones de `tiles.js` (vuelos, volteos, arrastre) toman su pose un rato.
+- **Efectos de un momento de la cola:** se lanzan con `fx(tipo, datos)` de `view/dom/fx.js` desde `view/dom/` y se dibujan en `effects.js`.
 
 ## Avisos importantes
 - **Las reglas van en `game/`; la vista solo dibuja.** Si algo cambia el resultado de la partida, es del modelo y lleva test.
