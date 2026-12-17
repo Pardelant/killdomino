@@ -165,6 +165,7 @@ body {
 /* Pausa: escala de grises progresiva sobre la escena. */
 #contenedor,
 #background,
+#mesa3d,
 #passB,
 #vidaJugador,
 #ratHp,
@@ -189,6 +190,7 @@ body {
 }
 
 #stage.paused #background,
+#stage.paused #mesa3d,
 #stage.paused #passB,
 #stage.paused #vidaJugador,
 #stage.paused #ratHp {
@@ -206,4 +208,33 @@ body {
 /* Sin transición para recolocar la mesa al podarla (board.js). */
 #manoJugada.instant {
     transition: none;
+}
+
+/* ---- Vista 3D (view/three/, se cambia con F3) ----
+   El canvas queda debajo de toda la interfaz. Las fichas DOM siguen colocadas (de ellas
+   sale la posición de las 3D) pero no se ven ni reciben el ratón: la entrada va por
+   raycasting. */
+#mesa3d {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1920px;
+    height: 1080px;
+    z-index: -1;
+    display: none;
+    filter: grayscale(0);
+}
+
+#stage.view3d #mesa3d {
+    display: block;
+}
+
+#stage.view3d #background {
+    visibility: hidden;
+}
+
+#stage.view3d #manoJugada img,
+#stage.view3d #contenedor img {
+    opacity: 0 !important;
+    pointer-events: none !important;
 }

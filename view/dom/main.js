@@ -11,6 +11,7 @@ import { wait } from './timing.js';
 import { closeApp } from '../desktop.js';
 import { readRecord, saveRecord } from '../record.js';
 import { legalPlays } from '../../game/index.js';
+import { getView3d, getViewMode, setViewMode, setupViewMode } from './viewmode.js';
 
 // Las escenas son páginas hermanas (scenes/*.html): se navega con enlaces relativos, igual
 // con el servidor de Vite, empaquetado con file:// o en un navegador.
@@ -38,12 +39,18 @@ function setupInput() {
 async function main() {
   setupStage();
   setupInput();
+  await setupViewMode();
   startMusic();
   await wait(500);
   liftCurtain();
   const seed = Math.floor(Math.random() * 0x7fffffff) + 1;
   // Acceso para depurar desde la consola de DevTools (también en la app empaquetada).
-  window.killdomino = { state: controller.debugState, act: controller.act, legalPlays };
+  window.killdomino = {
+    state: controller.debugState,
+    act: controller.act,
+    legalPlays,
+    view: { get: getViewMode, set: setViewMode, three: () => getView3d()?.debug() },
+  };
   await controller.start({ seed, record: readRecord(), navigation });
 }
 

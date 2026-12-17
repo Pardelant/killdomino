@@ -133,6 +133,21 @@ function showInfo(img) {
   if (hover.sound) play(hover.sound, { volume: hover.volume, loop: Boolean(hover.loop) });
 }
 
+// ---- Entrada desde la vista 3D (raycasting): lo mismo que el ratón sobre el <img> ----
+
+export function hoverPiece(uid) {
+  const img = elements.get(uid);
+  if (img) showInfo(img);
+}
+
+export function leavePiece() {
+  hideInfo();
+}
+
+export function clickPiece(uid) {
+  if (elements.has(uid)) onPieceClick(uid);
+}
+
 export function hideInfo() {
   HOVER_SOUNDS.forEach(stop);
   const info = $('infoBox');
