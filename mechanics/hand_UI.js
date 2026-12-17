@@ -227,6 +227,10 @@ async function objectsLogic() {
             
             break;
         case "magnetic":
+            coinEarnings = false;
+            lustBurnSelected = false;
+            luck = false;
+            mirrored = false;
             objectContainer.addEventListener('click',async function magneticA(){
                 if (magnetic==false){
                     magnetic = true;
