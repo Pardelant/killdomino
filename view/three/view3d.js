@@ -1,11 +1,12 @@
-// Vista 3D de la mesa (Fase 5): Three.js dibuja el tapete y las fichas; el resto de la
-// interfaz sigue en el DOM. Se activa y desactiva en caliente (view/dom/viewmode.js).
+// Vista 3D de la mesa: Three.js dibuja el tapete, las fichas y los efectos; el resto de
+// la interfaz sigue en el DOM. Se activa y desactiva en caliente (view/dom/viewmode.js).
 
 import { $ } from '../dom/dom.js';
 import { stageScale, toStage } from '../dom/stage.js';
 import { createScene } from './scene.js';
 import { createTiles } from './tiles.js';
 import { createInput } from './input.js';
+import { createEffects } from './effects.js';
 
 // Si el contexto WebGL se pierde y no vuelve en este tiempo, se vuelve a la vista 2D
 // (si no, la mesa y la mano quedarían invisibles: las <img> del DOM están ocultas en 3D).
@@ -13,15 +14,17 @@ const CONTEXT_LOST_GRACE_MS = 3000;
 
 let view = null;
 let frame = 0;
+let last = 0;
 let onFail = () => {};
 
 function build() {
   const context = createScene();
   const tiles = createTiles(context);
+  const effects = createEffects({ ...context, tiles });
   const input = createInput({ setRay: context.setRay, tiles });
   const stage = $('stage');
   stage.insertBefore(context.canvas, stage.firstChild);
-  const onResize = () => context.setResolution(stageScale());
+  const onResize = () => effects.setScale(context.setResolution(stageScale()));
   window.addEventListener('resize', onResize);
   onResize();
 
@@ -36,12 +39,16 @@ function build() {
   });
   context.canvas.addEventListener('webglcontextrestored', () => clearTimeout(lostTimer));
 
-  return { ...context, tiles, input, onResize, stopLostTimer: () => clearTimeout(lostTimer) };
+  return { ...context, tiles, effects, input, onResize, stopLostTimer: () => clearTimeout(lostTimer) };
 }
 
 function render(now) {
-  view.tiles.sync(now);
+  const dt = Math.min(Math.max((now - (last || now)) / 1000, 0), 0.05);
+  last = now;
   view.input.update();
+  view.tiles.sync(now);
+  view.effects.update(now, dt);
+  view.updateCamera(now, dt);
   view.renderer.render(view.scene, view.camera);
   frame = requestAnimationFrame(render);
 }
@@ -51,6 +58,8 @@ export function enable({ fail } = {}) {
   if (fail) onFail = fail;
   view ||= build();
   view.input.attach();
+  view.effects.attach();
+  last = 0;
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 }
@@ -59,7 +68,9 @@ export function disable() {
   if (!view) return;
   cancelAnimationFrame(frame);
   view.input.detach();
+  view.effects.detach();
   view.tiles.clear();
+  view.resetCamera();
 }
 
 // Desmonta la escena entera (canvas, renderer, listeners). La próxima vez se crea de nuevo.

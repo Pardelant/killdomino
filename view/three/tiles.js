@@ -3,14 +3,19 @@
 //
 // No guardan estado del juego. Cada fotograma se sincronizan con las fichas de la vista
 // DOM (#manoJugada y #contenedor), que siguen existiendo aunque invisibles:
-// - la posición sale del centro de su <img>, así que el reparto, el deslizamiento de la
-//   mesa, la caja y el temblor de la TNT se heredan tal cual;
-// - el aspecto sale de su sprite y sus clases (x2, flipped, quemado, rechazo).
+// - el DOM dice DÓNDE debe acabar cada ficha (el centro de su <img>) y CÓMO es (sprite y
+//   clases: x2, flipped, quemada, rechazada);
+// - la vista 3D decide cómo llega: cada ficha tiene una pose propia (posición, giro,
+//   escala) que persigue a la del DOM, y las animaciones de este archivo la toman un
+//   rato: el vuelo de la mano a la mesa, el reparto boca abajo, el volteo del demonio,
+//   las fichas que salen volando con la TNT y la ficha que el jugador arrastra.
 // Los tintes se dan en sRGB (como el CSS del 2D); Three.js trabaja en lineal.
 
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { $ } from '../dom/dom.js';
 import { stageRect } from '../dom/stage.js';
+import { ease, follow, lerp, ms, progress } from './anim.js';
 import { pixelTexture } from './scene.js';
 
 // Medidas en px del escenario: las del sprite por la escala que le da el CSS.
@@ -23,6 +28,19 @@ const BONE = 0xe4ebe6;          // canto de la ficha
 const BURN_MS = 450;            // lo que tarda en cerrarse la quema (como el CSS)
 const HOVER_LIFT = 22;          // la ficha bajo el ratón se levanta…
 const HOVER_BOB = 6;            // …y flota (como la animación `flotar` del 2D)
+const DRAG_LIFT = 90;           // altura a la que se lleva una ficha agarrada
+const FOLLOW_MS = { hand: 45, board: 25 }; // lo que tarda una ficha en seguir a su <img>
+const POSE_TTL = 4000;          // ms que se recuerda dónde estaba una ficha que salió de la mano
+const ONE = new THREE.Vector3(1, 1, 1);
+const GRABBED = new THREE.Vector3(1.06, 1.06, 1.06);
+
+// Una ficha de la mesa (horizontal) que viene de la mano (vertical) empieza girada 90° y
+// estirada para que parezca la de la mano y se transforma en el vuelo.
+const HAND_AS_BOARD = new THREE.Vector3(
+  KINDS.hand.height / KINDS.board.width,
+  KINDS.hand.width / KINDS.board.height,
+  KINDS.hand.depth / KINDS.board.depth,
+);
 
 const bodyMaterial = new THREE.MeshStandardMaterial({ color: BONE, roughness: 0.55, metalness: 0 });
 const geometries = {};
@@ -120,11 +138,58 @@ function refreshAnimatedTextures(now) {
   }
 }
 
+// ---- Halo: un brillo redondo "pixelado" (16x16 sin suavizado), a juego con los sprites ----
+
+function haloTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 16;
+  canvas.height = 16;
+  const context = canvas.getContext('2d');
+  const gradient = context.createRadialGradient(8, 8, 1, 8, 8, 8);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(0.55, 'rgba(255,255,255,0.55)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 16, 16);
+  return pixelTexture(new THREE.CanvasTexture(canvas));
+}
+
+let haloMap = null;
+let haloGeometry = null; // compartida: los halos solo liberan su material
+export function createHalo() {
+  haloMap ||= haloTexture();
+  haloGeometry ||= new THREE.PlaneGeometry(1, 1);
+  const mesh = new THREE.Mesh(
+    haloGeometry,
+    new THREE.MeshBasicMaterial({ map: haloMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  mesh.renderOrder = 1;
+  mesh.visible = false;
+  return mesh;
+}
+
+// Halo bajo la ficha arrastrada: verde si se puede jugar, rojo si no.
+const DROP_COLORS = { play: 0x66ff88, noPlay: 0xff5544 };
+
 // ---- Fichas ----
 
+const pose = () => ({ pos: new THREE.Vector3(), rot: new THREE.Euler(), scale: new THREE.Vector3(1, 1, 1) });
+
 export function createTiles({ scene, stageToTable }) {
-  const tiles = new Map(); // <img> -> tile
+  const tiles = new Map();   // <img> -> tile
+  const recent = new Map();  // uid -> pose de una ficha que acaba de salir de la mano
+  const free = [];           // fichas sueltas (TNT, cerveza): ya no siguen a ningún <img>
   let hoveredUid = null;
+  let drag = null;           // { tile, x, y, drop }
+  let lastNow = 0;
+  let animateNew = false;    // la primera sincronización (al activar el 3D) no anima nada
+  let listener = () => {};
+  const origins = new Map(); // nombre -> { pos, time }: de dónde sale una ficha (el objeto)
+
+  const halo = createHalo();
+  scene.add(halo);
+
+  // ---- Crear y quitar ----
 
   function create(img, kind) {
     const { body, face } = geometryFor(kind);
@@ -138,7 +203,10 @@ export function createTiles({ scene, stageToTable }) {
     const faceMesh = new THREE.Mesh(face, faceMaterial);
     faceMesh.position.z = KINDS[kind].depth / 2 + 0.5;
     group.add(bodyMesh, faceMesh);
-    const tile = { img, kind, group, faceMesh, faceMaterial, src: img.src, burnStart: null };
+    const tile = {
+      img, kind, group, faceMesh, faceMaterial, src: img.src, burnStart: null, burn: 1,
+      ...pose(), lift: 0, anim: null, hold: false, gone: false, pendingSrc: null,
+    };
     // Para el raycasting: cada malla sabe a qué ficha pertenece.
     bodyMesh.userData.tile = tile;
     faceMesh.userData.tile = tile;
@@ -147,18 +215,146 @@ export function createTiles({ scene, stageToTable }) {
     return tile;
   }
 
-  function dispose(tile) {
+  function dispose(tile, now) {
+    if (tile.kind === 'hand' && !tile.gone && tile.img.dataset.uid) {
+      // Si la ficha se ha jugado, la de la mesa saldrá desde aquí.
+      recent.set(tile.img.dataset.uid, {
+        pos: tile.group.position.clone(), rot: tile.group.rotation.clone(), time: now,
+      });
+    }
+    if (drag?.tile === tile) drag = null;
     scene.remove(tile.group);
     tile.faceMaterial.dispose();
     tiles.delete(tile.img);
+  }
+
+  // ---- Destino que marca el DOM ----
+
+  function target(tile) {
+    const rect = stageRect(tile.img);
+    const k = KINDS[tile.kind];
+    // El centro del <img> en pantalla es donde debe verse la cara de arriba de la ficha.
+    const point = stageToTable(rect.left + rect.width / 2, rect.top + rect.height / 2, k.depth);
+    return new THREE.Vector3(point.x, point.y, k.depth / 2);
+  }
+
+  // Centro de un elemento DOM sobre la mesa; null si está oculto (rect vacío).
+  function stagePoint(element, height = 0) {
+    if (!element) return null;
+    const rect = element.getBoundingClientRect();
+    if (!rect.width && !rect.height) return null;
+    const stage = stageRect(element);
+    return stageToTable(stage.left + stage.width / 2, stage.top + stage.height / 2, height).clone();
+  }
+
+  // Los efectos apuntan de dónde sale una ficha que aún no existe (la blanca sale del
+  // objeto, que se oculta justo antes de que aparezca su ficha).
+  function setOrigin(name, pos) {
+    origins.set(name, { pos: pos.clone(), time: lastNow });
+  }
+
+  function takeOrigin(name, now) {
+    const origin = origins.get(name);
+    origins.delete(name);
+    return origin && now - origin.time < POSE_TTL ? origin.pos : null;
+  }
+
+  // ---- Animaciones ----
+  // Un vuelo va de una pose de salida a la del DOM, que puede moverse mientras tanto (la
+  // mesa se desliza): cada fotograma se interpola hacia donde esté el destino entonces.
+
+  function fly(tile, now, from, { duration, arc = 0, easing = ease.inOutCubic, land = 0 }) {
+    tile.anim = {
+      start: now, duration: ms(duration), arc, easing, land,
+      from: { pos: from.pos.clone(), rot: from.rot.clone(), scale: from.scale.clone() },
+    };
+  }
+
+  function stepAnim(tile, now, goal) {
+    const a = tile.anim;
+    const t = progress(now, a.start, a.duration);
+    const e = a.easing(t);
+    tile.pos.lerpVectors(a.from.pos, goal, e);
+    tile.pos.z += Math.sin(Math.PI * t) * a.arc;
+    tile.rot.set(lerp(a.from.rot.x, 0, e), lerp(a.from.rot.y, 0, e), lerp(a.from.rot.z, 0, e));
+    tile.scale.lerpVectors(a.from.scale, ONE, e);
+    // Sprite nuevo (demonio, imán): se cambia cuando la ficha está boca abajo.
+    if (tile.pendingSrc && t >= 0.5) applySrc(tile, tile.pendingSrc);
+    if (t >= 1) {
+      tile.anim = null;
+      if (a.land) listener('land', { tile, strength: a.land });
+    }
+  }
+
+  // Cómo llega cada ficha nueva.
+  function arrive(tile, now, goal) {
+    const from = pose();
+    if (tile.kind === 'hand') {
+      // Reparto y robo: sale boca abajo del contador de fichas y se da la vuelta.
+      from.pos.copy(stagePoint($('contadorFichas')) ?? goal.clone().add(new THREE.Vector3(500, -200, 0)));
+      from.pos.z = 60;
+      from.rot.set(0, Math.PI, (Math.random() - 0.5) * 0.8);
+      from.scale.setScalar(0.7);
+      fly(tile, now, from, { duration: 380, arc: 110, land: 0.12 });
+      return;
+    }
+    const origin = tile.img.dataset.origin || 'player';
+    const flipped = tile.img.classList.contains('flipped');
+    const uid = tile.img.dataset.uid ?? '';
+    const played = recent.get(uid);
+    if (origin === 'player' && played && now - played.time < POSE_TTL) {
+      // De la mano (o de donde la soltó el jugador) a la mesa, girando a horizontal.
+      recent.delete(uid);
+      from.pos.copy(played.pos);
+      from.rot.set(played.rot.x, played.rot.y, (flipped ? 1 : -1) * Math.PI / 2 + played.rot.z);
+      from.scale.copy(HAND_AS_BOARD);
+      fly(tile, now, from, { duration: 430, arc: Math.max(40, 160 - played.pos.z), land: 0.35 });
+    } else if (origin === 'rat') {
+      // La rata juega desde su lado de la mesa (arriba).
+      from.pos.set(goal.x + (Math.random() - 0.5) * 200, goal.y + 650, 220);
+      from.rot.set(0, 0, (Math.random() < 0.5 ? -1 : 1) * Math.PI);
+      fly(tile, now, from, { duration: 470, arc: 90, land: 0.3 });
+    } else if (origin === 'start') {
+      // Ficha inicial: cae girando desde arriba.
+      from.pos.set(goal.x, goal.y, 650);
+      from.rot.set(0.4, -0.3, Math.PI * 2);
+      from.scale.setScalar(1.15);
+      fly(tile, now, from, { duration: 650, easing: ease.outCubic, land: 0.6 });
+    } else if (origin === 'blank') {
+      // La ficha blanca sale del objeto equipado.
+      from.pos.copy(takeOrigin('blank', now) ?? stagePoint($('objectContainer')) ?? new THREE.Vector3(goal.x, goal.y - 400, 0));
+      from.pos.z = 80;
+      from.rot.set(0, 0, Math.PI);
+      from.scale.setScalar(0.5);
+      fly(tile, now, from, { duration: 500, arc: 160, land: 0.35 });
+    } else {
+      // Cerveza y demás: cae del cielo.
+      from.pos.set(goal.x, goal.y + 120, 420);
+      from.rot.set(0, 0, Math.PI / 2);
+      fly(tile, now, from, { duration: 500, easing: ease.outCubic, land: 0.35 });
+    }
+  }
+
+  // ---- Aspecto ----
+
+  function applySrc(tile, src) {
+    tile.pendingSrc = null;
+    tile.faceMaterial.map = textureFor(src);
+    tile.faceMaterial.needsUpdate = true;
   }
 
   function updateLook(tile, now) {
     const { img, faceMesh, faceMaterial } = tile;
     if (img.src !== tile.src) {
       tile.src = img.src;
-      faceMaterial.map = textureFor(img.src);
-      faceMaterial.needsUpdate = true;
+      if (animateNew && tile.kind === 'hand' && !tile.anim && drag?.tile !== tile && !tile.hold) {
+        // Cambio de ficha (demonio, imán): media vuelta, cambia el sprite y otra media.
+        tile.pendingSrc = img.src;
+        fly(tile, now, { pos: tile.pos, rot: new THREE.Euler(0, Math.PI * 2, 0), scale: tile.scale },
+          { duration: 420, arc: 60 });
+      } else {
+        applySrc(tile, img.src);
+      }
     }
     faceMesh.scale.x = img.classList.contains('flipped') ? -1 : 1;
 
@@ -171,52 +367,185 @@ export function createTiles({ scene, stageToTable }) {
     if (img.style.filter.includes('sepia')) color.setRGB(1, 0.35, 0.3, THREE.SRGBColorSpace); // rechazada
 
     // Quemada: se oscurece y luego se encoge hasta desaparecer.
-    let scale = 1;
+    tile.burn = 1;
     if (img.classList.contains('burn-effect')) color.setRGB(0.35, 0.22, 0.15, THREE.SRGBColorSpace);
     if (img.classList.contains('burn-effect-active')) {
       tile.burnStart ??= now;
-      scale = Math.max(0, 1 - (now - tile.burnStart) / BURN_MS);
+      tile.burn = Math.max(0, 1 - (now - tile.burnStart) / ms(BURN_MS));
     }
-    tile.group.scale.setScalar(Math.max(scale, 0.001));
   }
 
+  // ---- Pose de cada fotograma ----
 
-  function updatePosition(tile, now) {
-    const rect = stageRect(tile.img);
+  function updatePose(tile, now, dt) {
     const k = KINDS[tile.kind];
-    // El centro del <img> en pantalla es donde debe verse la cara de arriba de la ficha.
-    const point = stageToTable(rect.left + rect.width / 2, rect.top + rect.height / 2, k.depth);
-    let lift = 0;
-    if (tile.kind === 'hand' && tile.img.dataset.uid === hoveredUid) {
-      lift = HOVER_LIFT + Math.sin(now / 95) * HOVER_BOB;
+    const goal = target(tile);
+    const step = dt * 1000;
+
+    if (drag?.tile === tile) {
+      // Agarrada: sigue al ratón por encima de la mesa y se inclina con el movimiento.
+      const point = stageToTable(drag.x, drag.y, k.depth + DRAG_LIFT);
+      const beforeX = tile.pos.x;
+      const beforeY = tile.pos.y;
+      const f = follow(step, 35);
+      tile.pos.x += (point.x - tile.pos.x) * f;
+      tile.pos.y += (point.y - tile.pos.y) * f;
+      tile.pos.z += (k.depth / 2 + DRAG_LIFT - tile.pos.z) * follow(step, 70);
+      const vx = dt > 0 ? (tile.pos.x - beforeX) / dt : 0;
+      const vy = dt > 0 ? (tile.pos.y - beforeY) / dt : 0;
+      const g = follow(step, 90);
+      tile.rot.y += (THREE.MathUtils.clamp(vx * 0.0005, -0.5, 0.5) - tile.rot.y) * g;
+      tile.rot.x += (THREE.MathUtils.clamp(-vy * 0.0005, -0.5, 0.5) - tile.rot.x) * g;
+      tile.rot.z += (0 - tile.rot.z) * g;
+      tile.scale.lerp(GRABBED, g);
+    } else if (tile.hold) {
+      // Soltada sobre la mesa: se queda quieta mientras el modelo decide si se juega.
+    } else if (tile.anim) {
+      stepAnim(tile, now, goal);
+    } else {
+      const f = follow(step, FOLLOW_MS[tile.kind]);
+      tile.pos.lerp(goal, f);
+      tile.rot.set(lerp(tile.rot.x, 0, f), lerp(tile.rot.y, 0, f), lerp(tile.rot.z, 0, f));
+      tile.scale.lerp(ONE, f);
     }
-    tile.group.position.set(point.x, point.y, k.depth / 2 + lift);
+
+    const hovered = tile.kind === 'hand' && !drag && !tile.anim && !tile.hold && tile.img.dataset.uid === hoveredUid;
+    const lift = hovered ? HOVER_LIFT + Math.sin(now / 95) * HOVER_BOB : 0;
+    tile.lift += (lift - tile.lift) * follow(step, 40);
+
+    tile.group.position.set(tile.pos.x, tile.pos.y, tile.pos.z + tile.lift);
+    tile.group.rotation.copy(tile.rot);
+    tile.group.scale.copy(tile.scale).multiplyScalar(Math.max(tile.burn, 0.001));
     // El raycasting puede llegar antes del siguiente render (o con la ventana en segundo
     // plano, sin requestAnimationFrame): las matrices tienen que estar al día ya.
     tile.group.updateMatrixWorld(true);
   }
 
-  // Sincroniza las fichas 3D con las <img> del DOM. Devuelve las de la mano (raycasting).
-  function sync(now) {
+  function updateHalo(now) {
+    const tile = drag?.tile;
+    if (!tile || !drag.drop) {
+      halo.visible = false;
+      return;
+    }
+    halo.visible = true;
+    halo.material.color.set(DROP_COLORS[drag.drop]);
+    halo.material.opacity = 0.55 + Math.sin(now / 120) * 0.15;
+    const k = KINDS[tile.kind];
+    halo.position.set(tile.pos.x, tile.pos.y, 1.5);
+    halo.scale.set(k.width * 2.2, k.height * 1.5, 1);
+    halo.updateMatrixWorld();
+  }
+
+  // ---- Fichas sueltas (física de juguete: gravedad, rebote y desvanecerse) ----
+
+  function release(tile, { velocity, spin, life = 1500, gravity = -2400, grow = 0 }) {
+    const face = tile.faceMaterial.clone();
+    const body = new THREE.MeshStandardMaterial({ color: BONE, roughness: 0.55, transparent: true });
+    const group = new THREE.Group();
+    const bodyMesh = new THREE.Mesh(tile.group.children[0].geometry, body);
+    bodyMesh.castShadow = true;
+    const faceMesh = new THREE.Mesh(tile.faceMesh.geometry, face);
+    faceMesh.position.copy(tile.faceMesh.position);
+    faceMesh.scale.copy(tile.faceMesh.scale);
+    group.add(bodyMesh, faceMesh);
+    group.position.copy(tile.group.position);
+    group.rotation.copy(tile.group.rotation);
+    group.scale.copy(tile.group.scale);
+    scene.add(group);
+    free.push({
+      group, face, body, velocity, spin, life: ms(life), age: 0, gravity,
+      grow, floor: KINDS[tile.kind].depth / 2, baseScale: group.scale.clone(),
+    });
+    tile.gone = true;
+    tile.group.visible = false;
+  }
+
+  function updateFree(dt) {
+    for (let i = free.length - 1; i >= 0; i--) {
+      const body = free[i];
+      body.age += dt * 1000;
+      const { group, velocity, spin } = body;
+      velocity.z += body.gravity * dt;
+      group.position.addScaledVector(velocity, dt);
+      if (body.gravity < 0 && group.position.z < body.floor) {
+        // Rebota en el tapete perdiendo fuerza.
+        group.position.z = body.floor;
+        velocity.z = Math.abs(velocity.z) * 0.35;
+        velocity.x *= 0.6;
+        velocity.y *= 0.6;
+        spin.multiplyScalar(0.5);
+      }
+      group.rotation.x += spin.x * dt;
+      group.rotation.y += spin.y * dt;
+      group.rotation.z += spin.z * dt;
+      const t = Math.min(body.age / body.life, 1);
+      group.scale.copy(body.baseScale).multiplyScalar(1 + body.grow * t);
+      const opacity = t < 0.6 ? 1 : Math.max(0, 1 - (t - 0.6) / 0.4);
+      body.body.opacity = opacity;
+      body.face.opacity = opacity;
+      body.face.alphaTest = opacity < 1 ? 0.01 : 0.5;
+      group.updateMatrixWorld(true);
+      if (t >= 1) {
+        scene.remove(group);
+        body.face.dispose();
+        body.body.dispose();
+        free.splice(i, 1);
+      }
+    }
+  }
+
+  // ---- Sincronización ----
+
+  // Sincroniza las fichas 3D con las <img> del DOM.
+  function sync(time) {
+    // Reloj monótono: el raycasting sincroniza con performance.now() y el render con el
+    // instante del fotograma, que puede ser un poco anterior.
+    const now = Math.max(time, lastNow);
+    const dt = Math.min((now - lastNow) / 1000, 0.05);
+    lastNow = now;
+    const current = [];
     const seen = new Set();
     for (const [kind, k] of Object.entries(KINDS)) {
       for (const img of document.querySelectorAll(k.selector)) {
-        // Aunque su sprite aún esté cargando: la ficha ya existe y se puede pulsar.
         seen.add(img);
-        const tile = tiles.get(img) || create(img, kind);
-        updateLook(tile, now);
-        updatePosition(tile, now);
+        current.push([img, kind]);
       }
     }
-    for (const tile of [...tiles.values()]) if (!seen.has(tile.img)) dispose(tile);
+    // Primero se quitan las que ya no están: así una ficha jugada deja su pose antes de
+    // que aparezca la de la mesa, aunque las dos cosas pasen en el mismo fotograma.
+    for (const tile of [...tiles.values()]) if (!seen.has(tile.img)) dispose(tile, now);
+    for (const [uid, played] of recent) if (now - played.time > POSE_TTL) recent.delete(uid);
+
+    for (const [img, kind] of current) {
+      // Aunque su sprite aún esté cargando: la ficha ya existe y se puede pulsar.
+      let tile = tiles.get(img);
+      if (!tile) {
+        tile = create(img, kind);
+        const goal = target(tile);
+        tile.pos.copy(goal);
+        if (animateNew) arrive(tile, now, goal);
+      }
+      updateLook(tile, now);
+      updatePose(tile, now, dt);
+    }
+    animateNew = true;
+    updateHalo(now);
+    updateFree(dt);
     refreshAnimatedTextures(now);
   }
 
-  // Mallas de la mano, con la ficha (uid) a la que pertenecen.
+  // ---- Consultas y órdenes (entrada y efectos) ----
+
+  function byUid(uid, kind = 'hand') {
+    for (const tile of tiles.values()) if (tile.kind === kind && tile.img.dataset.uid === String(uid)) return tile;
+    return null;
+  }
+
+  // Mallas de la mano que se pueden pulsar, con la ficha (uid) a la que pertenecen.
   function handMeshes() {
     const meshes = [];
     for (const tile of tiles.values()) {
-      if (tile.kind === 'hand' && tile.group.scale.x > 0.5) meshes.push(...tile.group.children);
+      if (tile.kind === 'hand' && !tile.gone && tile.burn > 0.5) meshes.push(...tile.group.children);
     }
     return meshes;
   }
@@ -225,9 +554,87 @@ export function createTiles({ scene, stageToTable }) {
     hoveredUid = uid;
   }
 
-  function clear() {
-    for (const tile of [...tiles.values()]) dispose(tile);
+  // Arrastre: agarrar, mover (px del escenario; `drop`: 'play', 'noPlay' o null) y soltar.
+  function grab(uid, x, y) {
+    const tile = byUid(uid);
+    if (!tile || tile.gone) return false;
+    tile.anim = null;
+    tile.hold = false;
+    if (tile.pendingSrc) applySrc(tile, tile.pendingSrc);
+    drag = { tile, x, y, drop: null };
+    return true;
   }
 
-  return { sync, handMeshes, setHovered, clear };
+  function dragTo(x, y, dropKind = null) {
+    if (!drag) return;
+    drag.x = x;
+    drag.y = y;
+    drag.drop = dropKind;
+  }
+
+  // `hold`: se queda donde se soltó hasta `settle` (se está intentando jugar).
+  function drop({ hold = false } = {}) {
+    if (!drag) return;
+    const { tile } = drag;
+    drag = null;
+    halo.visible = false;
+    if (hold) tile.hold = true;
+    else settle(tile);
+  }
+
+  // Vuelve a su sitio de la mano (no se jugó, o se cambió de sitio).
+  function settle(tileOrUid) {
+    const tile = typeof tileOrUid === 'object' ? tileOrUid : byUid(tileOrUid);
+    if (!tile || tile.gone) return;
+    tile.hold = false;
+    fly(tile, lastNow, tile, { duration: 320, arc: 20, easing: ease.outBack });
+  }
+
+  const dragging = () => drag?.tile.img.dataset.uid ?? null;
+
+  // La TNT: la ficha sale volando desde la explosión, da vueltas, rebota y se desvanece.
+  function blast(uid, center) {
+    const tile = byUid(uid);
+    if (!tile || tile.gone) return;
+    const away = tile.group.position.clone().sub(center).setZ(0);
+    if (away.lengthSq() < 1) away.set(Math.random() - 0.5, Math.random() - 0.5, 0);
+    away.normalize().multiplyScalar(500 + Math.random() * 500);
+    away.z = 600 + Math.random() * 400;
+    const spin = new THREE.Vector3((Math.random() - 0.5) * 24, (Math.random() - 0.5) * 24, (Math.random() - 0.5) * 16);
+    release(tile, { velocity: away, spin, life: 1600 });
+  }
+
+  // La cerveza: la ficha sube, crece y se desvanece.
+  function drink(uid) {
+    const tile = byUid(uid);
+    if (!tile || tile.gone) return null;
+    const position = tile.group.position.clone();
+    release(tile, {
+      velocity: new THREE.Vector3(0, 0, 260), spin: new THREE.Vector3(0, 0, 2.5), life: 900, gravity: 0, grow: 0.5,
+    });
+    return position;
+  }
+
+  const list = () => [...tiles.values()].filter((tile) => !tile.gone);
+
+  function clear() {
+    for (const tile of [...tiles.values()]) dispose(tile, lastNow);
+    for (const body of free.splice(0)) {
+      scene.remove(body.group);
+      body.face.dispose();
+      body.body.dispose();
+    }
+    recent.clear();
+    origins.clear();
+    drag = null;
+    halo.visible = false;
+    animateNew = false;
+  }
+
+  return {
+    sync, handMeshes, setHovered, clear, grab, dragTo, drop, settle, dragging, blast, drink, list, setOrigin,
+    byUid, byImg: (img) => tiles.get(img) ?? null, sizeOf: (tile) => KINDS[tile.kind],
+    freeCount: () => free.length,
+    onEvent: (fn) => { listener = fn; },
+  };
 }
