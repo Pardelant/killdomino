@@ -24,8 +24,6 @@ async function turnoIA() {
 
     let hpLoss = document.getElementById("hpLoss");
 
-    let damageCombo = 0;
-
     let damageDealt = 0;
     turno = 0
 
