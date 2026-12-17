@@ -148,6 +148,16 @@ async function checkIfRoundWin() {
 
         
         if (playerHP >= maxBet) {
+            apuestasGanadas++;
+            //Si se han superado todas las apuestas se gana la partida
+            if (apuestasGanadas >= apuestasParaGanar) {
+                if (leerDatos() < playerHP) {
+                    guardarDatos(playerHP);
+                }
+                await esperar(2000);
+                ipcRenderer.send('win');
+                return;
+            }
             let objectContainer = document.getElementById("objectContainer");
             objectContainer.style = "display: none !important";
 

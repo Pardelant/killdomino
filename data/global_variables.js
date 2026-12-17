@@ -81,6 +81,10 @@ let playerHP = 100;
 
 let maxBet = 100;
 
+let apuestasGanadas = 0; //veces que se ha superado la apuesta maxima (maxBet)
+
+const apuestasParaGanar = 3; //apuestas a superar para ganar la partida (provisional)
+
 let damageCombo = 0;
 
 let damageComboIA = 0;
