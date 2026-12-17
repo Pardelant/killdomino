@@ -17,7 +17,7 @@ El trabajo va en la rama `3d`.
   - **Recursos:** sprites, sonidos, música y fuentes están en `public/` y se copian tal cual. Las rutas (`../sprites/…`) se siguen escribiendo relativas a `scenes/`.
 - **Módulos ES sin framework.** Cada escena carga un solo `<script type="module">`: `view/menu.js` el menú y `view/dom/main.js` el juego.
 - **Dibujo con DOM + CSS:** `<img>` con sprites, CSS Grid, `position:absolute` y `@keyframes` en `CSS/game_scene.css`, más `view/dom/stage.css`.
-- **Vista 3D (desde la Fase 5):** `view/three/` dibuja con Three.js (r187) el tapete y las fichas en un `<canvas id="mesa3d">` debajo de la interfaz DOM. Se activa con F3 o `?view=3d` y se carga con import dinámico; en 2D no se descarga Three.js.
+- **Vista 3D (desde la Fase 5):** `view/three/` dibuja con Three.js (r187) el tapete y las fichas en un `<canvas id="mesa3d">` debajo de la interfaz DOM. Se activa con F3 o `?view=3d` y se carga con import dinámico; en 2D no se descarga Three.js. La cámara por defecto es la del jugador, sentado a la mesa; F4 (o `?camera=top`) cambia a la cenital.
 - **Audio:** unas 55 etiquetas `<audio>` en `scenes/game.html`, que reproduce `view/dom/audio.js` por id.
 - **Persistencia:** el récord lo guarda el proceso principal en `record.json`, en la carpeta de datos de la app (`electron/record.js`). La primera vez migra el antiguo `localStorage` (clave `data`). En un navegador, `view/record.js` usa ese `localStorage`.
 - **Dependencias con Node 26:** `extract-zip` se sustituye (`overrides` de `package.json`) por `@electron-internal/extract-zip`, porque el original se cuelga sin error y rompe la instalación de Electron y `npm run make`.
@@ -48,7 +48,7 @@ Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récor
 | Archivo de `view/three/` | Qué hace |
 |---|---|
 | `view3d.js` | Activa y desactiva la vista 3D, bucle de render y vuelta a 2D si se pierde el contexto WebGL |
-| `scene.js` | Renderer, cámara cenital (`CAMERA`), tapete, luces y `stageToTable` (px del escenario a la mesa) |
+| `scene.js` | Renderer, mesa, luces y cámaras: `layout` (cenital fija, `stageToTable`: px del DOM a la mesa), `view` (encuadre del jugador o cenital, `CAMERAS`, `screenToTable`) y `camera` (la que dibuja y tiembla, `setRay`, `toScreen`) |
 | `tiles.js` | Fichas 3D: caja redondeada con el sprite; cada fotograma copian posición y clases de las `<img>` DOM; GIF decodificados con `ImageDecoder` |
 | `input.js` | Raycasting: hover, clic, doble clic y arrastre de las fichas de la mano (soltar en la mesa juega, en la mano reordena), en `#stage` en fase de captura |
 | `effects.js` | Escucha los avisos de `view/dom/fx.js`: partículas, temblor de cámara, destellos y efectos continuos de las fichas especiales |
@@ -57,6 +57,7 @@ Fuera de `view/dom/`: `view/menu.js` (menú principal), `view/record.js` (récor
 **La vista 3D no tiene estado propio:** lee las `<img>` de `#manoJugada` y `#contenedor`, que en 3D siguen colocadas pero invisibles. Para cambiar dónde o cuándo aparece una ficha, se cambia la vista DOM; la 3D lo sigue sola.
 - **Cómo se mueve:** cada ficha 3D persigue a su `<img>`, y las animaciones de `tiles.js` (vuelos, volteos, arrastre) toman su pose un rato.
 - **Efectos de un momento de la cola:** se lanzan con `fx(tipo, datos)` de `view/dom/fx.js` desde `view/dom/` y se dibujan en `effects.js`.
+- **Con la cámara del jugador, lo que se ve no está donde está su `<img>`:** la mano está de pie en el borde de la mesa. Para colocar interfaz sobre una ficha o medir zonas con el ratón, usa `tiles.screenRect`/`handTop`/`screenX`; para lanzar algo desde un elemento del HUD, `screenToTable`.
 
 ## Avisos importantes
 - **Las reglas van en `game/`; la vista solo dibuja.** Si algo cambia el resultado de la partida, es del modelo y lleva test.

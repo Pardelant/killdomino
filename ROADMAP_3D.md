@@ -171,6 +171,7 @@ Hazla en sesiones cortas, **una por bloque**:
 - [x] Fichas especiales: partículas para la TNT y el fuego, brillo para la botella, etc.
 - [x] Cajas y objetos: aparición y apertura.
 - [x] Agarrar fichas: el jugador puede coger una ficha de la mano con el ratón y moverla libremente por la mesa. Al soltarla sobre la mesa se juega (si no encaja, vuelve a la mano); al soltarla en la mano cambia de sitio.
+- [x] Cámara del jugador: ver la mesa sentado a ella, con la cenital como alternativa (F4).
 
 **Resultado:**
 - **Sin librería de tweens:** cada ficha 3D tiene una pose propia (posición, giro, escala) que persigue a la de su `<img>` DOM. Las animaciones toman esa pose un rato y la devuelven; las curvas están en `view/three/anim.js` y respetan `?speed=N`.
@@ -197,6 +198,25 @@ Hazla en sesiones cortas, **una por bloque**:
   - **Soltar fuera del escenario:** se cancela.
   - **Pausa a mitad o ventana sin foco:** la ficha vuelve y no se juega nada.
   - **Clic:** como en 2D, solo cuenta si se pulsa y se suelta sobre la misma ficha.
+- **Cámara del jugador** (`view/three/scene.js`, por defecto):
+  - **Encuadre:** sentado en el lado del jugador, mirando hacia la rata; el fondo queda libre para ella (Fase 7). Mesa con canto de madera, suelo y niebla oscura.
+  - **F4** cambia entre la del jugador y la cenital con un travelling corto. `?camera=player|top` fuerza una al cargar y la última se recuerda en localStorage (`killdomino.camera`).
+  - **Tres cámaras:** `layout` (cenital fija) sigue colocando las fichas donde dice el DOM; `view` es el encuadre elegido, y `camera` es `view` más el temblor.
+  - **La mano, de pie:** en el borde de la mesa, inclinada hacia atrás como un atril, en el orden y con la x del DOM.
+  - **Lo que se mide en pantalla:** las zonas de soltar, el orden al reordenar y el texto de ayuda se calculan donde se ven las fichas 3D (`screenRect`, `handTop`, `screenX` de `tiles.js`), no con las `<img>`. Los efectos que salen de la interfaz (contador, objeto, caja) usan `screenToTable`: el punto de la mesa que se ve bajo ese elemento.
+  - **Arrastre:** sobre la mesa, la ficha va bajo el puntero, inclinada hacia el jugador; sobre la mano se desliza de pie por la fila.
+  - **Hover:** la ficha de pie se acerca a la cámara en vez de subir, para no escaparse del ratón.
+  - **Fichas de la mesa en el borde:** el DOM guarda hasta 16 y deja las viejas fuera de pantalla. Con esta cámara se verían tras el canto, así que se encogen hasta desaparecer al llegar al borde del tapete.
+  - **Partículas:** salen de la cara de la ficha con su giro (`localToWorld`), tumbada o de pie.
+  - **Mesa:** el tapete lleva mipmaps para que no parpadee de lejos. Tiene cuerpo de madera bajo el canto, para que no se vea el suelo por debajo.
+  - **Comprobado:**
+    - En Electron, con ratón real:
+      - el hover se mantiene;
+      - reordenar, soltar una ficha que no encaja (vuelve), jugar arrastrando y jugar con clic;
+      - F4 a mitad de arrastre (la zona se recalcula);
+      - Alt+F4 no cambia la cámara.
+    - Partida automática completa con la cámara del jugador (ganada) y otra con la cenital, sin errores.
+    - Revisión adversarial: 12 defectos confirmados y 1 probable, todos arreglados.
 - **Comprobado:**
   - En Electron, con ratón y teclado reales:
     - reordenar, soltar una ficha que no encaja (vuelve) y jugar arrastrando;
