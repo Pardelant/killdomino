@@ -1,0 +1,209 @@
+/* Escenario de la vista DOM (Fase 3).
+ *
+ * game_scene.css se diseñó para un `body` flex de 1920x1080 y screen_resolution.js lo
+ * reescalaba a mano. Ahora todo vive en un escenario fijo de 1920x1080 (#stage) y #scaler
+ * lo escala entero con `transform` para ajustarlo a la ventana (stage.js). Aquí van:
+ * - el layout que antes tenía `body`, movido a #stage;
+ * - los valores "efectivos" que imponía screen_resolution.js a 1920;
+ * - las unidades vw/vh pasadas a px (dentro del escenario no valen las de la ventana);
+ * - unas pocas clases nuevas de la vista.
+ */
+
+body {
+    align-items: center;
+    justify-content: center;
+}
+
+#scaler {
+    position: relative;
+    flex: none;
+    width: 1920px;
+    height: 1080px;
+    transform-origin: center center;
+}
+
+#stage {
+    position: relative;
+    width: 1920px;
+    height: 1080px;
+    display: flex;
+    justify-content: center;
+    align-items: flex-end;
+    overflow: hidden;
+}
+
+/* El cursor va fuera del escenario y se escala con él (stage.js). */
+#cursor {
+    position: fixed;
+    transform-origin: 0 0;
+}
+
+/* ---- Valores efectivos de screen_resolution.js a 1920x1080 ---- */
+
+#background {
+    width: 1920px;
+    height: 1080px;
+}
+
+#manoJugada {
+    top: 500px;
+    width: 300px;
+    margin-left: 0;
+}
+
+.dadoJugado {
+    width: 73px;
+    height: 39px;
+    margin-left: -60px;
+    scale: none;
+    transform: scale(210%);
+}
+
+/* Ficha de la mesa que entra por su cara b: espejo horizontal. */
+.dadoJugado.flipped {
+    transform: scale(210%) scaleX(-1);
+}
+
+.passB {
+    cursor: none;
+    margin-bottom: 82px;
+    margin-right: -130px;
+    margin-left: 1500px;
+    transform: scale(390%);
+}
+
+.fichasRestantes {
+    margin-bottom: 20px;
+    width: 50px;
+}
+
+.contadorCombo {
+    margin-bottom: 420px;
+    margin-left: -1100px;
+}
+
+.contadorComboIA {
+    margin-bottom: 650px;
+    margin-left: -1100px;
+}
+
+.vidaJugador {
+    margin-left: -250px;
+    margin-right: 100px;
+}
+
+/* ---- vw/vh -> px ---- */
+
+.taptapC,
+.blackScreen {
+    width: 1920px;
+    height: 1080px;
+}
+
+.infoboxObjects {
+    margin-bottom: 216px;
+}
+
+.roundGainsContainer {
+    width: 384px;
+    height: 540px;
+    margin-bottom: 486px;
+}
+
+.pauseMenu {
+    width: 576px;
+    height: 540px;
+    margin-bottom: 216px;
+}
+
+.objectContainer {
+    top: 378px;
+    margin-left: 1152px;
+}
+
+#objectsContainer {
+    top: 324px;
+    gap: 38px;
+}
+
+/* ---- Clases nuevas ---- */
+
+.shown {
+    display: block !important;
+}
+
+#objectsContainer.shown {
+    display: flex !important;
+}
+
+
+/* Destello azul del dinero al cobrar la moneda (sin el salto de posición del viejo). */
+.vidaJugador.cashFlash {
+    color: rgb(138, 207, 219);
+}
+
+/* Mientras la vista anima, la mano no responde (ni al hover). */
+#stage.busy #contenedor {
+    pointer-events: none;
+}
+
+/* En pausa no responde nada salvo el menú. */
+#stage.paused #contenedor,
+#stage.paused #taptap,
+#stage.paused #passB,
+#stage.paused #objectContainer,
+#stage.paused #objectsContainer,
+#stage.paused #nextStage {
+    pointer-events: none;
+}
+
+/* Una ficha x2 también tiembla con la TNT (si no, su arcoíris tapa la vibración). */
+.x2.vibrate-effect {
+    animation: rainbow 0.5s infinite linear, vibrate 1.5s ease-out forwards;
+}
+
+/* Pausa: escala de grises progresiva sobre la escena. */
+#contenedor,
+#background,
+#passB,
+#vidaJugador,
+#ratHp,
+#manoJugada {
+    transition: filter 0.5s linear;
+}
+
+#background,
+#passB,
+#vidaJugador,
+#ratHp {
+    filter: grayscale(0);
+}
+
+#contenedor {
+    filter: grayscale(0) drop-shadow(10px 15px 10px rgba(0, 0, 0, 0.397));
+}
+
+#manoJugada {
+    filter: grayscale(0) drop-shadow(-5px 2px 5px rgba(0, 0, 0, 0.397));
+    transition: margin-left 0.5s ease, filter 0.5s linear;
+}
+
+#stage.paused #background,
+#stage.paused #passB,
+#stage.paused #vidaJugador,
+#stage.paused #ratHp {
+    filter: grayscale(1);
+}
+
+#stage.paused #contenedor {
+    filter: grayscale(1) drop-shadow(10px 15px 10px rgba(0, 0, 0, 0.397));
+}
+
+#stage.paused #manoJugada {
+    filter: grayscale(1) drop-shadow(-5px 2px 5px rgba(0, 0, 0, 0.397));
+}
+
+/* Sin transición para recolocar la mesa al podarla (board.js). */
+#manoJugada.instant {
+    transition: none;
+}

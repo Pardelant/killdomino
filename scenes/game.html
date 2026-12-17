@@ -6,28 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>killdomino</title>
     <link rel="stylesheet" href="../CSS/game_scene.css">
+    <link rel="stylesheet" href="../view/dom/stage.css">
     <!-- https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'">
-
 </head>
-
-<!-- Efecto CRT -->
-
-<div class="crt"></div>
-
-<svg xmlns="http://www.w3.org/2000/svg">
-    <defs>
-        <filter id="wave" x="0" y="0" width="100%" height="100%">
-            <feTurbulence id="turbulence" type="fractalNoise" baseFrequency="0.00" numOctaves="1" result="turbulence" />
-            <feDisplacementMap id="displacement" in2="turbulence" in="SourceGraphic" scale="15" xChannelSelector="R"
-                yChannelSelector="G" />
-        </filter>
-    </defs>
-</svg>
 
 <body>
 
-    <!-- Cargar el sonido -->
+    <!-- Sonidos -->
     <audio id="sonidoHoverDado" src="../sounds/dominoHover.mp3"></audio>
     <audio id="sonidoSeleccion" src="../sounds/dominoSelect.mp3"></audio>
     <audio id="sonidoCreacionDados" src="../sounds/dominoCreated.wav"></audio>
@@ -54,9 +40,7 @@
     <audio id="mechanicalSound" src="../sounds/effects/mechanicalKey1.wav"></audio>
     <audio id="demonChange" src="../sounds/Objects/demon_6_change.wav"></audio>
     <audio id="objectApear" src="../sounds/Objects/object_apear.wav"></audio>
-
     <!-- TTS audio -->
-
     <audio id="beeep" src="../sounds/TTS/beeep.wav"></audio>
     <audio id="peeppop" src="../sounds/TTS/peeppop.wav"></audio>
     <audio id="tantantun" src="../sounds/TTS/tantantun.wav"></audio>
@@ -87,133 +71,89 @@
     <audio id="x2effect" src="../sounds/effects/state_effects/x2_sound.wav"></audio>
     <audio id="bonusAudio" src="../sounds/effects/bonus.wav"></audio>
 
-    <!-- Cursor -->
-
+    <!-- Cursor propio (fuera del escenario: sigue al ratón en coordenadas de ventana) -->
     <img id="cursor" src="../sprites/UI/cursors/Cursor.png" class="cursor">
 
-    <!-- Test archivos JSON -->
+    <!-- Escenario fijo de 1920x1080: #scaler lo escala a la ventana y #stage recibe los temblores -->
+    <div id="scaler">
+    <div id="stage">
 
-    <h1 id="testJson" class="testJson"></h1>
+        <!-- Efecto CRT (dentro del escenario: la viñeta y el negativo quedan por encima) -->
+        <div class="crt"></div>
 
-    <!-- Div del menu de pausa -->
+        <!-- Menu de pausa -->
+        <div id="pauseMenu" class="pauseMenu">
+            <h1 class="PAUSE">PAUSE</h1>
+            <button id="settingsButton" class="settingsButton">SETTINGS</button>
+            <button id="exitButton" class="exitButton">EXIT</button>
+        </div>
 
-    <div id="pauseMenu" class="pauseMenu">
-        <h1 class="PAUSE">PAUSE</h1>
-        <button id="settingsButton" class="settingsButton">SETTINGS</button>
-        <button id="exitButton" class="exitButton">EXIT</button>
+        <!-- Caja de objetos y oferta -->
+        <img id="objectBox" class="objectsBox">
+        <div id="objectsContainer">
+            <img class="objects" data-index="0">
+            <img class="objects" data-index="1">
+            <img class="objects" data-index="2">
+        </div>
+
+        <!-- Lo que dice la rata -->
+        <div id="enemyText" class="enemyText"></div>
+
+        <!-- Objeto equipado -->
+        <img id="objectContainer" class="objectContainer">
+
+        <!-- Cortina de carga, oscurecido, viñeta y negativo -->
+        <div id="blackScreen" class="blackScreen"></div>
+        <div id="filterScreen" class="filterScreen"></div>
+        <div id="vignetteScreen" class="vignetteScreen"></div>
+        <div id="negativeScreen" class="negativeScreen"></div>
+
+        <!-- Pantalla de ganancias de la mano -->
+        <div id="gainsContainer" class="roundGainsContainer">
+            <h3 id="scoreContainer" class="scoreText"></h3>
+            <h3 id="bonusContainer" class="bonusText"></h3>
+            <h3 id="finalScoreContainer" class="fScoreText"></h3>
+            <h3 id="nextStageContainer" class="damageText"></h3>
+            <button id="nextStage">NEXT</button>
+        </div>
+
+        <!-- Tapete -->
+        <img id="background" src="../sprites/UI/backgrounds/tapete.png" class="background">
+
+        <!-- Doble clic en la mesa para robar -->
+        <div id="taptap" class="taptapC"></div>
+
+        <!-- Apuesta -->
+        <div id="ratHp" class="rathp"></div>
+
+        <!-- Combo del jugador, mesa y combo de la rata -->
+        <div id="combo" class="contadorCombo"></div>
+        <div id="manoJugada"></div>
+        <div id="comboIA" class="contadorComboIA"></div>
+
+        <!-- Dinero y lo que se gana o pierde -->
+        <div id="hpLoss" class="hpLoss"></div>
+        <div id="hpGain" class="hpGain"></div>
+        <div id="vidaJugador" class="vidaJugador"></div>
+
+        <!-- Descripciones al pasar el ratón -->
+        <div id="infoBox" class="infobox"></div>
+        <div id="infoBoxObjects" class="infoboxObjects"></div>
+
+        <!-- Mano del jugador -->
+        <div id="contenedor"></div>
+
+        <!-- Fichas que quedan por robar -->
+        <h1 id="contadorFichas" class="fichasRestantes"></h1>
+
+        <!-- Campana para pasar -->
+        <img id="passB" src="../sprites/UI/buttons/timbre.png" class="passB">
+
+    </div>
     </div>
 
-    <!-- Obtencion de objetos -->
-
-    <img id="objectBox" src="" class="objectsBox">
-
-    <div id="objectsContainer">
-        <img id="object1" src="../sprites/dados/dado66.png" class="objects">
-        <img id="object2" src="../sprites/dados/dado00c.gif" class="objects">
-        <img id="object3" src="../sprites/dados/dado00e.gif" class="objects">
-    </div>
-
-    <!-- Rat speech -->
-
-    <div id="enemyText" class="enemyText"></div>
-    <img id="ratSiluete" src="../sprites/rat/rat_siluete.gif" class="ratSiluete">
-
-    <!-- Contenedor de objetos  -->
-
-    <img id="objectContainer" class="objectContainer">
-
-    <!-- Contenedor de cartas -->
-
-    <div id="cardsContainer">
-        <img id="card1" src="../sprites/cards/carta.png" class="card">
-        <img id="card2" src="../sprites/cards/carta.png" class="card">
-        <img id="card3" src="../sprites/cards/carta.png" class="card">
-    </div>
-
-    <!-- Div para hacer el efecto de que se oscurezca-->
-
-    <div id="blackScreen" class="blackScreen"></div>
-
-    <!-- Div para hacer el efecto de que se oscurezca-->
-
-    <div id="filterScreen" class="filterScreen"></div>
-
-    <!-- Div para hacer el efecto de viñeta-->
-
-    <div id="vignetteScreen" class="vignetteScreen"></div>
-    
-    <!-- Div para hacer el efecto de que se torne negativo-->
-
-    <div id="negativeScreen" class="negativeScreen"></div>
-
-    <!-- Div en donde se hacen las animaciones y efectos de los calculos de ganacias y perdidas por ronda-->
-
-    <div id="gainsContainer" class="roundGainsContainer">
-        <h3 id="scoreContainer" class="scoreText"></h3>
-        <h3 id="bonusContainer" class="bonusText"></h3>
-        <h3 id="finalScoreContainer" class="fScoreText"></h3>
-        <h3 id="nextStageContainer" class="damageText"></h3>
-        <button id="nextStage">NEXT</button>
-    </div>
-
-    <!-- Background -->
-
-    <img id="background" src="../sprites/UI/backgrounds/tapete.png" class="background">
-
-    <!-- Contenedor div para añadir la mecanica del dobleclick para pedir ficha -->
-    <div id="taptap" class="taptapC"></div>
-
-    <!-- Contenedor div que almacena la vida del oponente -->
-    <div id="ratHp" class="rathp">BET 100$</div>
-
-    <!-- Contenedor div que almacena el combo aplicado por el jugador -->
-    <div id="combo" class="contadorCombo"></div>
-
-    <!-- Contenedor div que almacena los dados jugados en horizontal -->
-    <div id="manoJugada"></div>
-
-    <!-- Contenedor div que almacena el combo aplicado por el jugador -->
-    <div id="comboIA" class="contadorComboIA"></div>
-
-    <!-- Contenedores que sirven para mostrar la vida del jugador y lo que pierde o gana de vida -->
-    <div id="hpLoss" class="hpLoss"></div>
-    <div id="hpGain" class="hpGain"></div>
-    <div id="vidaJugador" class="vidaJugador">CASH 100$</div>
-
-    <!-- Contenedor div para la info de los dados-->
-    <div id="infoBox" class="infobox"></div>
-
-    <!-- Contenedor div para la info de los objetos-->
-    <div id="infoBoxObjects" class="infoboxObjects"></div>
-
-    <!-- Contenedor div que almacena los dados en vertical de la mano-->
-    <div id="contenedor"></div>
-
-    <!-- Contenedor div que almacena el numero de fichas que se pueden pedir -->
-    <h1 id="contadorFichas" class="fichasRestantes">3/3</h1>
-
-    <!-- Campana para pasar turno -->
-    <img id="passB" src="../sprites/UI/buttons/timbre.png" class="passB">
-
-
-    <!-- Scripts (el orden es importante)-->
-    <script src="../data/global_variables.js"></script>
-    <script src="../screen_resolution.js"></script>
-    <script src="../mechanics/ia.js"></script>
-    <script src="../scene_scripts/game_root_loader.js"></script>
-    <script src="../mechanics/pieces_logic.js"></script>
-    <script src="../mechanics/combo_logic.js"></script>
-    <script src="../mechanics/hand_UI.js"></script>
-    <script src="../scene_scripts/lose.js"></script>
-    <script src="../mechanics/turn.js"></script>
-    <script src="../mechanics/roundGains.js"></script>
-    <script src="../mechanics/box_logic.js"></script>
-    <script src="../mechanics/cards_logic.js"></script>
-    <script src="../scene_scripts/settings.js"></script>
-    <script src="../player_data_Script.js"></script>
-    <script src="../mechanics/TTS.js"></script>
-    <script src="../story/IA_response.js"></script>
-    <script src="../start.js"></script>
+    <!-- Vista DOM sobre el modelo puro de game/ (Fase 3) -->
+    <script type="module" src="../view/dom/main.js"></script>
 </body>
 
 </html>
