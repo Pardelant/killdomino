@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Tests del modelo de KILLDOMINO</title>
+  <style>
+    body { font-family: monospace; background: #111; color: #ddd; margin: 1.5em; }
+    .pass { color: #3c3; }
+    .fail { color: #f44; }
+    .summary { font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Tests del modelo</h1>
+  <p>Hay que abrir esta página desde un servidor estático (los módulos ES no cargan con file://).</p>
+  <pre id="out">Ejecutando…</pre>
+  <script type="module">
+    const out = document.getElementById('out');
+
+    function line(text, className) {
+      const span = document.createElement('span');
+      span.textContent = text + '\n';
+      if (className) span.className = className;
+      out.appendChild(span);
+    }
+
+    try {
+      const { summary } = await import('./run.js');
+      window.__testResults = summary;
+      out.textContent = '';
+      for (const result of summary.results) {
+        if (result.ok) {
+          line('ok    ' + result.name, 'pass');
+        } else {
+          line('FALLO ' + result.name, 'fail');
+          line('      ' + result.error, 'fail');
+        }
+      }
+      line('', null);
+      line(summary.passed + ' correctos, ' + summary.failed + ' fallidos',
+        'summary ' + (summary.failed > 0 ? 'fail' : 'pass'));
+    } catch (err) {
+      window.__testResults = { passed: 0, failed: 1, results: [], error: String(err) };
+      out.textContent = '';
+      line('Error al cargar los tests: ' + (err && err.stack ? err.stack : err), 'fail');
+    }
+  </script>
+</body>
+</html>
